@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-brand: var(--brand);
+  --color-brand-2: var(--brand-2);
+  --radius-lg: 0.875rem;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+}
+
+/* PayNova: deep teal with a warm amber spark. Original palette, not modelled on any real app. */
+:root {
+  --background: #f6f8f7;
+  --foreground: #0f1f1c;
+  --card: #ffffff;
+  --muted: #eef2f1;
+  --muted-foreground: #55645f;
+  --border: #dde5e2;
+  --primary: #0b6e62;
+  --primary-foreground: #ffffff;
+  --accent: #fff4e0;
+  --accent-foreground: #8a4b00;
+  --destructive: #c62828;
+  --success: #15803d;
+  --warning: #b45309;
+  --brand: #0b6e62;
+  --brand-2: #f2a71b;
+  --series-1: #0b6e62;
+  --series-2: #f2a71b;
+  --series-3: #5b5fc7;
+  --series-4: #d9480f;
+  --grid: #e7ecea;
+}
+
+.dark {
+  --background: #0a1211;
+  --foreground: #e8f0ee;
+  --card: #111c1a;
+  --muted: #182523;
+  --muted-foreground: #9db0ab;
+  --border: #243633;
+  --primary: #2bb3a1;
+  --primary-foreground: #04110f;
+  --accent: #2a2010;
+  --accent-foreground: #f7c66b;
+  --destructive: #f87171;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --brand: #2bb3a1;
+  --brand-2: #f5b841;
+  --series-1: #2bb3a1;
+  --series-2: #f5b841;
+  --series-3: #8b8ff0;
+  --series-4: #ff8a4c;
+  --grid: #243633;
+}
+
+/* Simulated bank themes (fictional institutions). */
+[data-bank="aurora"] { --primary: #4338ca; --brand: #4338ca; --brand-2: #a78bfa; --accent: #eef0ff; --accent-foreground: #3730a3; }
+[data-bank="meridian"] { --primary: #1d3a5f; --brand: #1d3a5f; --brand-2: #c9a227; --accent: #fbf6e6; --accent-foreground: #6b5410; }
+[data-bank="kaveri"] { --primary: #17643a; --brand: #17643a; --brand-2: #c2410c; --accent: #eef8f0; --accent-foreground: #14532d; }
+.dark [data-bank="aurora"] { --primary: #8b8ff0; --brand: #8b8ff0; --accent: #1d1b3d; --accent-foreground: #c7c9ff; }
+.dark [data-bank="meridian"] { --primary: #7fa7d9; --brand: #7fa7d9; --accent: #2a2410; --accent-foreground: #e8cf73; }
+.dark [data-bank="kaveri"] { --primary: #4fbf7d; --brand: #4fbf7d; --accent: #10241a; --accent-foreground: #9fe0b5; }
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+@keyframes pop-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.animate-pop { animation: pop-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.animate-draw { stroke-dasharray: 48; stroke-dashoffset: 48; animation: draw 0.5s 0.25s ease-out forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop, .animate-draw { animation: none; stroke-dashoffset: 0; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+}

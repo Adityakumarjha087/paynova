@@ -1,0 +1,11 @@
+{
+  "name": "PayNova (demo)",
+  "short_name": "PayNova",
+  "description": "Simulated UPI-style payments. Demo only - no real money.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f8f7",
+  "theme_color": "#0b6e62",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
