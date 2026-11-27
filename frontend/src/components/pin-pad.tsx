@@ -1,6 +1,7 @@
 "use client";
 
 import { Delete, Lock } from "lucide-react";
+import { motion, useAnimationControls } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -28,9 +29,13 @@ export function PinPad({ title, subtitle, lengths = [4, 6], busy, error, onSubmi
     return () => setPin("");
   }, []);
 
+  const shake = useAnimationControls();
   useEffect(() => {
-    if (error) setPin("");
-  }, [error]);
+    if (error) {
+      setPin("");
+      void shake.start({ x: [0, -12, 12, -9, 9, -4, 0], transition: { duration: 0.45 } });
+    }
+  }, [error, shake]);
 
   const submit = useCallback(
     async (value: string) => {
@@ -71,12 +76,12 @@ export function PinPad({ title, subtitle, lengths = [4, 6], busy, error, onSubmi
       onKeyDown={onKey}
       role="group"
       aria-label={`${title}. Type your ${length}-digit UPI PIN.`}
-      className="flex flex-col items-center gap-4 rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="flex flex-col items-center gap-5 rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
       data-testid="pin-pad"
     >
       <div className="text-center">
-        <p className="flex items-center justify-center gap-1.5 font-semibold">
-          <Lock className="h-4 w-4 text-primary" aria-hidden /> {title}
+        <p className="flex items-center justify-center gap-2 font-bold">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/12 text-primary"><Lock className="h-3.5 w-3.5" aria-hidden /></span> {title}
         </p>
         {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
@@ -92,30 +97,34 @@ export function PinPad({ title, subtitle, lengths = [4, 6], busy, error, onSubmi
                 setLength(l);
                 setPin("");
               }}
-              className={cn("rounded-full px-3 py-1", length === l ? "bg-card font-medium shadow-sm" : "text-muted-foreground")}
+              className={cn("rounded-full px-3 py-1 transition", length === l ? "bg-card font-semibold shadow-sm" : "text-muted-foreground")}
             >
               {l} digits
             </button>
           ))}
         </div>
       )}
-      <div className="flex gap-3" aria-live="polite" aria-label={`${pin.length} of ${length} digits entered`}>
-        {Array.from({ length }).map((_, i) => (
-          <span
-            key={i}
-            className={cn(
-              "h-3.5 w-3.5 rounded-full border-2 border-primary transition-colors",
-              i < pin.length ? "bg-primary" : "bg-transparent",
-            )}
-          />
-        ))}
-      </div>
+      <motion.div animate={shake} className="flex gap-3.5" aria-live="polite" aria-label={`${pin.length} of ${length} digits entered`} data-testid="pin-dots" data-error={error ? "true" : undefined}>
+        {Array.from({ length }).map((_, i) => {
+          const filled = i < pin.length;
+          return (
+            <span key={i} className={cn("flex h-5 w-5 items-center justify-center rounded-full border-2 transition-colors", error && !pin.length ? "border-destructive" : "border-primary/60")}>
+              <motion.span
+                className="h-2.5 w-2.5 rounded-full bg-primary"
+                initial={false}
+                animate={{ scale: filled ? 1 : 0, opacity: filled ? 1 : 0 }}
+                transition={{ type: "spring", stiffness: 600, damping: 22 }}
+              />
+            </span>
+          );
+        })}
+      </motion.div>
       {error && (
-        <p role="alert" className="text-center text-sm text-destructive">
+        <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-1.5 text-center text-sm font-medium text-destructive">
           {error}
         </p>
       )}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-2.5">
         {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
           <PadKey key={d} label={d} onClick={() => press(d)} disabled={busy} />
         ))}
@@ -123,7 +132,7 @@ export function PinPad({ title, subtitle, lengths = [4, 6], busy, error, onSubmi
           type="button"
           onClick={() => setPin((p) => p.slice(0, -1))}
           aria-label="Delete last digit"
-          className="flex h-14 w-20 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted"
+          className="flex h-14 w-20 items-center justify-center rounded-2xl text-muted-foreground transition hover:bg-muted active:scale-95"
         >
           <Delete className="h-5 w-5" />
         </button>
@@ -133,7 +142,7 @@ export function PinPad({ title, subtitle, lengths = [4, 6], busy, error, onSubmi
           onClick={() => void submit(pin)}
           disabled={pin.length !== length || busy}
           aria-label="Submit PIN"
-          className="flex h-14 w-20 items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-40"
+          className="flex h-14 w-20 items-center justify-center rounded-2xl bg-gradient-to-b from-[color-mix(in_oklab,var(--primary),white_12%)] to-primary text-sm font-bold text-primary-foreground shadow-[var(--shadow-glow)] transition active:scale-95 disabled:opacity-40 disabled:shadow-none"
         >
           {busy ? "…" : "OK"}
         </button>
@@ -154,7 +163,7 @@ function PadKey({ label, onClick, disabled }: { label: string; onClick: () => vo
       onClick={onClick}
       disabled={disabled}
       aria-label={`Digit ${label}`}
-      className="h-14 w-20 rounded-xl bg-muted text-xl font-semibold hover:bg-border active:scale-95 disabled:opacity-50"
+      className="h-14 w-20 rounded-2xl border border-border/60 bg-card text-xl font-semibold shadow-sm transition hover:bg-muted active:scale-90 active:bg-primary/10 disabled:opacity-50"
     >
       {label}
     </button>

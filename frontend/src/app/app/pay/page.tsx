@@ -4,15 +4,18 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, BadgeCheck, Building2, Phone, ScanLine, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { motion } from "motion/react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { AccountPicker } from "@/components/app/account-picker";
 import { BackHeader } from "@/components/app/app-shell";
-import { PaymentResult } from "@/components/app/payment-result";
+import { PaymentDeclined, PaymentProcessing, PaymentResult } from "@/components/app/payment-result";
+import { StepTransition } from "@/components/motion/transitions";
+import { Avatar } from "@/components/ui/avatar";
 import { PinPad } from "@/components/pin-pad";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { ApiError, newIdempotencyKey, post, psp } from "@/lib/api";
-import { IFSC_RE, MOBILE_RE, VPA_RE, initials, rupees, toPaise } from "@/lib/format";
+import { IFSC_RE, MOBILE_RE, VPA_RE, rupees, toPaise } from "@/lib/format";
 import { useMe } from "@/lib/psp-hooks";
 import type { Resolved, Txn } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -34,7 +37,8 @@ function PayInner() {
   const orderRef = params.get("tr");
   const fixedAmount = !!params.get("am");
   const [source, setSource] = useState("");
-  const [step, setStep] = useState<"payee" | "amount" | "pin" | "result">("payee");
+  const [step, setStep] = useState<"payee" | "amount" | "pin" | "processing" | "result" | "declined">("payee");
+  const [declined, setDeclined] = useState<{ code: string; message: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [txn, setTxn] = useState<Txn | null>(null);
@@ -88,6 +92,9 @@ function PayInner() {
   const submit = async (pin: string | null) => {
     setBusy(true);
     setError(null);
+    setTxn(null);
+    setDeclined(null);
+    setStep("processing");
     const paise = toPaise(amount)!;
     try {
       const body = source === "wallet"
@@ -95,7 +102,6 @@ function PayInner() {
         : { payee: payeeRef(), amount: (paise / 100).toFixed(2), note: note || null, linked_account_id: source, pin, order_ref: orderRef };
       const t = await psp<Txn>("/payments", { ...post(body, { "Idempotency-Key": idemKey }) });
       setTxn(t);
-      setStep("result");
       void qc.invalidateQueries({ queryKey: ["txns"] });
       void qc.invalidateQueries({ queryKey: ["me"] });
       void qc.invalidateQueries({ queryKey: ["limits"] });
@@ -103,29 +109,46 @@ function PayInner() {
       if (err instanceof ApiError && ["ZM", "Z6", "ZN"].includes(err.code)) {
         const left = (err.details as { attempts_remaining?: number } | undefined)?.attempts_remaining;
         setError(err.message + (left !== undefined ? ` (${left} attempt${left === 1 ? "" : "s"} left)` : ""));
-        if (err.code !== "ZM") setStep("amount");
+        setStep(err.code === "ZM" ? "pin" : "amount");
       } else {
-        setError(err instanceof ApiError ? `${err.message}` : "Payment could not be completed");
-        setStep("amount");
+        // Rejected before money moved: show the failure animation with the reason.
+        setDeclined(err instanceof ApiError ? { code: err.code, message: err.message } : { code: "ERR", message: "Payment could not be completed" });
       }
     } finally {
       setBusy(false);
     }
   };
 
+  const finishProcessing = useCallback(() => setStep((s) => (s === "processing" ? (declined ? "declined" : "result") : s)), [declined]);
+  const acct = me.data?.linked_accounts.find((l) => l.id === source);
+
   if (step === "result" && txn) return <PaymentResult txn={txn} />;
+  if (step === "declined" && declined && payee)
+    return <PaymentDeclined code={declined.code} message={declined.message} amountPaise={toPaise(amount) ?? 0} payeeName={payee.name} onRetry={() => { setDeclined(null); setStep("amount"); }} />;
+  if (step === "processing" && payee)
+    return (
+      <PaymentProcessing
+        txn={txn}
+        declined={!!declined}
+        amountPaise={toPaise(amount) ?? 0}
+        payeeName={payee.name}
+        payerBank={source === "wallet" ? "PayNova Balance" : acct?.account.bank_name}
+        payeeBank={payee.bank_code}
+        onFinished={finishProcessing}
+      />
+    );
 
   if (step === "pin" && payee) {
-    const acct = me.data?.linked_accounts.find((l) => l.id === source);
     return (
-      <div className="pt-4">
-        <div className="mb-6 text-center">
-          <p className="text-sm text-muted-foreground">Paying {payee.name}</p>
-          <p className="text-3xl font-bold">{rupees(toPaise(amount) ?? 0)}</p>
-          <p className="text-xs text-muted-foreground">{acct?.account.bank_name} {acct?.account.masked_number}</p>
+      <StepTransition step="pin" className="pt-2">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <Avatar name={payee.name} seed={payee.vpa} size="lg" />
+          <p className="mt-2 text-sm text-muted-foreground">Paying <span className="font-semibold text-foreground">{payee.name}</span></p>
+          <p className="text-4xl font-extrabold tracking-tight">{rupees(toPaise(amount) ?? 0)}</p>
+          <p className="mt-1 rounded-full bg-muted px-3 py-0.5 text-xs text-muted-foreground">{acct?.account.bank_name} {acct?.account.masked_number}</p>
         </div>
-        <PinPad title="Enter UPI PIN" subtitle="Your PIN is never stored or shared" busy={busy} error={error} onSubmit={submit} onCancel={() => setStep("amount")} />
-      </div>
+        <PinPad title="Enter UPI PIN" subtitle="Your PIN is never stored or shared" busy={busy} error={error} onSubmit={submit} onCancel={() => { setError(null); setStep("amount"); }} />
+      </StepTransition>
     );
   }
 
@@ -134,13 +157,17 @@ function PayInner() {
       <BackHeader title="Send money">
         <Link href="/app/scan" className="flex items-center gap-1 text-sm text-primary"><ScanLine className="h-4 w-4" /> Scan</Link>
       </BackHeader>
+      <StepTransition step={step}>
       {step === "payee" && (
         <form onSubmit={verify} className="space-y-4">
-          <div role="tablist" aria-label="Pay to" className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1 text-sm">
+          <div role="tablist" aria-label="Pay to" className="grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1 text-sm">
             {([["vpa", "UPI ID", BadgeCheck], ["mobile", "Mobile", Phone], ["account", "Bank A/c", Building2]] as const).map(([m, label, Icon]) => (
               <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setError(null); }}
-                className={cn("flex items-center justify-center gap-1 rounded-lg py-2", mode === m ? "bg-card font-medium shadow-sm" : "text-muted-foreground")}>
+                className={cn("relative flex items-center justify-center gap-1 rounded-xl py-2.5 transition-colors", mode === m ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                {mode === m && <motion.span layoutId="pay-mode" className="absolute inset-0 rounded-xl bg-card shadow-sm" transition={{ type: "spring", stiffness: 500, damping: 35 }} />}
+                <span className="relative flex items-center gap-1">
                 <Icon className="h-4 w-4" aria-hidden /> {label}
+                </span>
               </button>
             ))}
           </div>
@@ -169,19 +196,37 @@ function PayInner() {
             </>
           )}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" className="w-full" disabled={busy}>{busy ? "Verifying…" : "Verify payee"}</Button>
+          <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Verifying…" : "Verify payee"}</Button>
         </form>
       )}
       {step === "amount" && payee && me.data && (
         <form onSubmit={toPin} className="space-y-4">
-          <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-4" data-testid="verified-payee">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/15 font-semibold text-primary">{initials(payee.name)}</span>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="relative flex items-center gap-3 overflow-hidden rounded-2xl border border-success/30 bg-gradient-to-br from-success/10 via-card to-card p-4 shadow-[var(--shadow-soft)]"
+            data-testid="verified-payee"
+          >
+            <span className="relative">
+              <Avatar name={payee.name} seed={payee.vpa} size="lg" />
+              <motion.span
+                className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-success text-white ring-2 ring-card"
+                initial={{ scale: 0, rotate: -90 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ type: "spring", stiffness: 500, damping: 18, delay: 0.15 }}
+              >
+                <svg viewBox="0 0 24 24" className="h-3 w-3" aria-hidden>
+                  <motion.path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.3, duration: 0.3 }} />
+                </svg>
+              </motion.span>
+            </span>
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1 font-semibold">{payee.name} <BadgeCheck className="h-4 w-4 text-success" aria-label="Verified name" /></p>
+              <p className="flex items-center gap-1 font-bold">{payee.name} <BadgeCheck className="h-4 w-4 text-success" aria-label="Verified name" /></p>
               <p className="truncate text-sm text-muted-foreground">{payee.vpa ?? `${payee.masked_account} · ${payee.bank_code}`}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-success">Name verified by bank</p>
             </div>
-            <button type="button" className="text-sm text-primary" onClick={() => { setPayee(null); setStep("payee"); }}>Change</button>
-          </div>
+            <button type="button" className="rounded-lg px-2 py-1 text-sm font-semibold text-primary hover:bg-primary/10" onClick={() => { setPayee(null); setStep("payee"); }}>Change</button>
+          </motion.div>
           {payee.blocked && (
             <p className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive"><ShieldAlert className="h-4 w-4" /> You have blocked this payee. Unblock it in Profile to pay.</p>
           )}
@@ -193,7 +238,7 @@ function PayInner() {
           )}
           <div className="space-y-1.5">
             <Label htmlFor="amount">Amount (₹)</Label>
-            <Input id="amount" inputMode="decimal" className="h-14 text-2xl font-semibold" value={amount} readOnly={fixedAmount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0" />
+            <Input id="amount" inputMode="decimal" className="h-16 text-center text-3xl font-extrabold tracking-tight" value={amount} readOnly={fixedAmount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="note">Note (optional)</Label>
@@ -205,11 +250,12 @@ function PayInner() {
             <AccountPicker me={me.data} value={source} onChange={setSource} allowWallet={!orderRef} />
           )}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" className="w-full" disabled={busy || payee.blocked || !source}>
+          <Button type="submit" size="lg" className="w-full" disabled={busy || payee.blocked || !source}>
             {source === "wallet" ? (busy ? "Paying…" : "Pay from PayNova Balance") : "Proceed to pay"}
           </Button>
         </form>
       )}
+      </StepTransition>
     </div>
   );
 }
