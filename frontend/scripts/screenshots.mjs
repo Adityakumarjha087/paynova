@@ -18,7 +18,7 @@ const settle = async (page) => {
 const shot = async (page, name, full = false) => {
   await settle(page);
   // Drop transient toasts (e.g. the demo OTP hint) so they do not cover the UI.
-  await page.evaluate(() => document.querySelectorAll("[data-sonner-toaster]").forEach((e) => e.remove()));
+  await page.evaluate(() => document.querySelectorAll("[data-sonner-toaster]").forEach((e) => { e.style.display = "none"; }));
   await page.screenshot({ path: join(OUT, `${name}.png`), fullPage: full });
   console.log(`saved ${name}.png`);
 };
@@ -60,12 +60,32 @@ await typePin(page, "12");
 await shot(page, "app-pin-pad");
 await page.keyboard.type("34");
 await page.keyboard.press("Enter");
+// Mid-flight: the coin travelling Your bank -> PayNova switch -> payee bank.
+await page.getByTestId("payment-processing").waitFor();
+await page.waitForTimeout(650);
+await page.screenshot({ path: join(OUT, "app-payment-processing.png") });
+console.log("saved app-payment-processing.png");
 await page.getByTestId("payment-result").waitFor();
-await page.waitForTimeout(800);
+await page.waitForTimeout(500);
+await page.screenshot({ path: join(OUT, "app-payment-celebrate.png") });
+console.log("saved app-payment-celebrate.png");
+// The payer's bank texts a debit alert; it slides in like a phone notification.
+await page.getByTestId("sms-toast").waitFor({ timeout: 20000 });
+await page.waitForTimeout(900);
+await page.screenshot({ path: join(OUT, "app-sms-toast.png") });
+console.log("saved app-sms-toast.png");
+await page.getByRole("button", { name: "Dismiss SMS notification" }).click();
+await page.waitForTimeout(1200);
 await shot(page, "app-payment-success");
 await page.getByRole("link", { name: "View details" }).click();
 await page.getByLabel("Status timeline").waitFor();
 await shot(page, "app-txn-timeline", true);
+await page.goto(`${BASE}/app/sms`);
+await page.getByTestId("sms-thread").first().waitFor();
+await shot(page, "app-sms-inbox");
+await page.getByTestId("sms-thread").first().click();
+await page.getByTestId("sms-message").first().waitFor();
+await shot(page, "app-sms-thread");
 await page.goto(`${BASE}/app/history`);
 await page.getByTestId("txn-row").first().waitFor();
 await shot(page, "app-history");
@@ -85,6 +105,12 @@ await page.getByRole("button", { name: "Switch to dark mode" }).click();
 await shot(page, "app-home-dark");
 await page.getByRole("button", { name: "Switch to light mode" }).click();
 
+// ---------- Demo phone (desktop, anonymous: demo OTPs only)
+page = await desk.newPage();
+await page.goto(`${BASE}/phone?mobile=9876500001`);
+await page.getByTestId("sms-thread").first().waitFor();
+await shot(page, "demo-phone");
+
 // ---------- Bank portal (desktop)
 page = await desk.newPage();
 await page.goto(`${BASE}/bank/AURB`);
@@ -96,7 +122,7 @@ await page.getByRole("button", { name: "Verify & sign in" }).click();
 await page.getByTestId("total-balance").waitFor();
 await shot(page, "bank-dashboard");
 await page.getByRole("link", { name: "Statement", exact: true }).first().click();
-await page.getByText("UPI").first().waitFor();
+await page.getByTestId("statement-row").first().waitFor();
 await shot(page, "bank-statement");
 
 // ---------- Demo Store + checkout
@@ -115,6 +141,7 @@ await shot(page, "checkout-card-otp");
 await page.getByLabel("One-time password").fill("123456");
 await page.getByRole("button", { name: "Submit OTP" }).click();
 await page.getByText("Payment verified").waitFor();
+await page.waitForTimeout(1500); // let the amount count-up finish
 await shot(page, "store-success");
 await page.goto(`${BASE}/store`);
 await page.getByRole("button", { name: "Buy Meridian Canvas Tote" }).click();

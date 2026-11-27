@@ -48,11 +48,11 @@ PayNova models the whole UPI ecosystem as one deployable service:
 ## Features
 
 **PayNova app** (`/app`, a mobile-first PWA)
-- Sign in with mobile number and OTP (OTP is simulated: it appears as a toast and is fixed to `123456` in demo mode). The device is bound to the account, and a new device starts a 24-hour cooling limit.
+- Sign in with mobile number and OTP (OTP is simulated: it is fixed to `123456` in demo mode, shown as a toast and also delivered as an SMS to the demo phone). The device is bound to the account, and a new device starts a 24-hour cooling limit.
 - `mobile@paynova` is created automatically. You can add custom UPI IDs (availability is checked live), choose a primary one, or disable one.
 - Account discovery works like real UPI: pick a bank and it lists the accounts registered to your mobile number. Link one or several and choose a primary.
 - UPI PIN (4 or 6 digits, hashed with argon2): set it with the last 6 digits and expiry of your debit card plus an OTP; change it or reset it later. Three wrong attempts lock the PIN for 24 hours.
-- Pay a UPI ID, a mobile number or an account number + IFSC. The payee's registered name is verified before you pay, and a rule-based risk score raises warnings. You can also scan a QR code (camera via jsQR, or upload an image) or paste a `upi://pay` link. Payment goes through an accessible keyboard PIN pad to an animated success or failure screen with the UTR.
+- Pay a UPI ID, a mobile number or an account number + IFSC. The payee's registered name is verified before you pay, and a rule-based risk score raises warnings. You can also scan a QR code (camera via jsQR, or upload an image) or paste a `upi://pay` link. Payment goes through an accessible keyboard PIN pad (animated dots, shake on a wrong PIN), then a processing screen where a coin travels *Your bank → PayNova switch → Payee bank*, driven by the transaction's real status timeline, and ends on an animated result: a drawn checkmark with ripple and confetti plus an amount count-up, a shaking red cross with the decline reason, or an amber "reversed" mark.
 - Collect requests: approve with your PIN or decline. Requests expire, and the scheduler sweeps expired ones. Split bill creates one collect request per person.
 - My QR: the standard `upi://pay?pa=..&pn=..&am=..&cu=INR&tn=..` intent, as a downloadable PNG, with an optional fixed amount for merchant/counter QR codes and an "Open in UPI app" button on touch devices.
 - Check balance (PIN required). History has search and filters; each transaction has a status timeline, a printable receipt and a "raise dispute" option.
@@ -60,7 +60,8 @@ PayNova models the whole UPI ecosystem as one deployable service:
 - PayNova Balance: a small wallet for PIN-less payments up to ₹2,000, topped up through the gateway ("Add money").
 - Limits and safety: per-transaction, daily amount and daily count limits, the new-device limit, a velocity check, a blocked-payee list, and a realtime notification centre over SSE.
 - Spend insights: ask questions like "How much did I spend on food last month?" The facts come from SQL over *your* transactions only, and a pluggable LLM phrases them. The default provider is offline and deterministic.
-- Dark/light mode, ARIA labels everywhere, and loading, empty and error states.
+- **Demo phone and SMS alerts**: OTPs, bank debit/credit/reversal alerts, collect requests and checkout receipts arrive as SMS. New messages slide in as a phone-style notification inside the app, and `/app/sms` (or the public `/phone` page) shows them in a phone mockup threaded by sender (`AURB-ALERT`, `PAYNVA`, …). See [SMS notifications](#sms-notifications).
+- Dark/light mode, ARIA labels everywhere, shimmer skeletons, empty and error states, and `prefers-reduced-motion` respected (animations become instant).
 
 **Bank net-banking** (`/bank/AURB`, `/bank/MERB`, `/bank/KAVB`, each with its own theme)
 - Customer ID + password login with OTP second factor and lockout.
@@ -163,7 +164,8 @@ backend/app
 ├── psp/service.py         onboarding, VPAs, linking, UPI PIN, risk, pay, collect, mandates, disputes
 ├── gateway/               PayNova Checkout (service.py), Razorpay adapter, wallet top-up
 ├── insights/service.py    spend facts + pluggable LLM (fake / OpenAI-compatible)
-├── routers/               psp, bank, staff+ops, gateway, demo_store, auth, health
+├── notify/                SMS: pluggable provider (demo inbox / Twilio) + alert templates
+├── routers/               psp, bank, staff+ops, gateway, demo_store, sms, auth, health
 ├── scheduler.py           in-process jobs (multi-instance safe)
 └── seed.py                idempotent demo data
 frontend/src/app
@@ -179,9 +181,9 @@ frontend/src/app
 | Database | PostgreSQL 16 (CHECK constraints, deferred constraint trigger, row locks) |
 | Auth & security | argon2 (passwords, PINs, OTPs), JWT access + rotating refresh tokens with reuse detection, RBAC, rate limiting, secure headers, audit log |
 | Realtime | Server-sent events with short-lived tickets; in-memory broker or Redis pub/sub |
-| Optional | Redis (rate limits / pub-sub across replicas), Razorpay test/live adapter, OpenAI-compatible LLM |
-| Frontend | Next.js 15 App Router, TypeScript, Tailwind CSS v4, shadcn-style components, TanStack Query, Zustand, Recharts, qrcode + jsQR, PWA manifest |
-| Tests | pytest + real Postgres (121 tests, 98% coverage), Vitest + Testing Library, Playwright |
+| Optional | Redis (rate limits / pub-sub across replicas), Razorpay test/live adapter, OpenAI-compatible LLM, Twilio SMS |
+| Frontend | Next.js 15 App Router, TypeScript, Tailwind CSS v4, shadcn-style components, Motion (animations), Plus Jakarta Sans, TanStack Query, Zustand, Recharts, qrcode + jsQR, PWA manifest |
+| Tests | pytest + real Postgres (144 tests, 98% coverage), Vitest + Testing Library, Playwright |
 | Ops | Docker, docker compose, GitHub Actions (ubuntu-24.04), structured JSON logs |
 
 ## Running locally
@@ -245,9 +247,51 @@ Backend (see `backend/app/config.py`; `.env.example` has placeholders):
 | `SCHEDULER_ENABLED` / `SCHEDULER_INTERVAL_SECONDS` | `true` / `30` | In-process scheduler |
 | `PER_TXN_LIMIT_PAISE`, `DAILY_LIMIT_PAISE`, `DAILY_TXN_COUNT_LIMIT`, `NEW_DEVICE_LIMIT_PAISE`, `VELOCITY_MAX_TXNS`, `PIN_MAX_ATTEMPTS`, `COLLECT_EXPIRY_MINUTES`, `BENEFICIARY_COOLING_MINUTES` | see config | Limits and safety rules |
 | `LLM_PROVIDER` / `OPENAI_API_KEY` / `OPENAI_BASE_URL` | `fake` | Spend-insight phrasing |
+| `SMS_PROVIDER` | `demo` | `demo` keeps every SMS in the in-app SMS inbox (nothing is sent); `twilio` also sends real SMS when the three `TWILIO_*` values are set, otherwise it falls back to `demo` with a warning |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM_NUMBER` | empty | Twilio credentials and sender number (optional; production config is valid without them) |
+| `SMS_COUNTRY_CODE` | `+91` | Prefixed to the 10-digit mobile for real SMS |
 | `RATE_LIMIT_*`, `LOG_LEVEL`, `LOG_JSON` | | Operations |
 
 Frontend: `NEXT_PUBLIC_API_URL` (build-time), e.g. `https://paynova-api.onrender.com`.
+
+### SMS notifications
+
+The platform texts what a real phone would receive, with original wording and fictional bank
+names:
+
+- **OTPs**: PayNova sign-in (sender `PAYNVA`), net-banking login and UPI PIN set/reset
+  (`AURB-ALERT`, `MERB-ALERT`, `KAVB-ALERT`, from the account's bank) and the card OTP at
+  PayNova Checkout (`PNCHKT`). In demo mode the code is still the fixed `123456`.
+- **Bank alerts** from the account's bank to the holder's registered mobile: debit and credit
+  for UPI payments, NEFT/IMPS, gateway UPI/netbanking payments, refunds and dispute chargebacks,
+  plus a reversal alert when a payment is reversed. They are produced in one place, after the
+  switch finalises a transaction.
+- **Collect requests** (`PAYNVA`) to the payer, and **PayNova Checkout** payment and refund
+  confirmations (`PNCHKT`) when the payer's mobile is known (PayNova app user, the optional
+  `contact` field at checkout, a wallet top-up, or the netbanking customer).
+
+SMS never blocks or breaks a payment or login: messages go out after the business commit, in
+their own DB session, and every error is caught and logged. Logs carry only the kind, sender,
+status and a masked number (`98xxxxxx01`), never OTPs, bodies or credentials. Each stored SMS
+to a PayNova app user is also pushed over SSE as event `sms`.
+
+**Demo inbox (default).** With `SMS_PROVIDER=demo` nothing leaves the server; messages are
+stored in `sms_messages` and read back with `GET /api/sms/inbox?mobile=&limit=`:
+
+- with a PayNova app bearer token (and `mobile` omitted or your own): all your messages,
+  `scope: "own"`;
+- otherwise, only while `DEMO_MODE=true`: **only OTP messages** for that number,
+  `scope: "demo_otp"`. Demo OTPs are the public `123456`, so this lets a visitor see the code
+  "arrive" before signing in, while debit, credit, collect and checkout messages stay private.
+  With `DEMO_MODE=false` the request is refused (401 without a token, 403 for another number).
+
+**Real SMS with Twilio.** Set `SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`,
+`TWILIO_AUTH_TOKEN` and `TWILIO_FROM_NUMBER`. A free Twilio trial needs no documents, but a
+trial account can only text numbers verified in the Twilio console, and its messages carry a
+trial prefix. Sends run in the background with a 5-second timeout; the inbox copy records
+`sent` (with the Twilio message SID) or `failed` (with a short error). Production SMS to Indian
+numbers requires DLT registration of the sender ID and every message template with an Indian
+operator, which is why the demo provider is the default here.
 
 ## API
 
@@ -262,6 +306,7 @@ Interactive OpenAPI docs live at `/docs` on the API. Main groups:
 | `/api/gateway/checkout` | Hosted checkout | order view, `pay`, `payments/{id}` (status + signature), `otp`, `simulate` |
 | `/api/merchant` | Merchant console | overview, keys, webhooks, deliveries (+ retry), orders, payments, refunds, settlements |
 | `/api/auth` | All | `refresh` (rotation + reuse detection), `logout` |
+| `/api/sms` | PayNova app (JWT) or demo visitors | `inbox?mobile=&limit=`: own messages with a token; OTP-only for any number in demo mode ([rules](#sms-notifications)) |
 
 Errors share one shape, `{"error": {"code", "message", "details?", "request_id"}}`, and
 payment rejections carry UPI-style response codes:
@@ -289,7 +334,7 @@ cd frontend && npm run lint && npm run typecheck && npm test
 docker compose up -d --build --wait && cd frontend && npx playwright test
 ```
 
-- **Backend:** 121 pytest tests against real Postgres, 98% line coverage. They cover:
+- **Backend:** 144 pytest tests against real Postgres, 98% line coverage. They cover:
   - ledger invariants (every entry balances, the sum of all lines is 0, cached balances equal the journal, no negative customer balance);
   - the database trigger that rejects unbalanced commits, and append-only journal lines;
   - **20 parallel debits on one account** with exactly 10 succeeding and no overdraft;
@@ -297,14 +342,16 @@ docker compose up -d --build --wait && cd frontend && npx playwright test
   - reversal when the credit leg fails, PIN lockout, every limit, collect expiry;
   - IDOR and tenant isolation (users, bank customers, bank staff, merchants), refresh-token reuse detection;
   - gateway signatures, idempotent orders, refunds that can never exceed the captured amount (including concurrent refunds), webhook signing, retries and give-up;
-  - Razorpay flows against mocked HTTP, and the seed.
-- **Frontend:** Vitest + Testing Library tests for the PIN pad (keyboard and taps), money parsing, the UPI intent, payment results, checkout logic, the merchant console, bank pages and staff pages.
-- **E2E (Playwright, 5 specs):**
+  - Razorpay flows against mocked HTTP, and the seed;
+  - SMS: the demo and Twilio providers (mocked HTTP, failures, missing keys), the messages each flow sends, inbox isolation between users, the SSE `sms` event, and that a failing provider or database never fails a payment or OTP request.
+- **Frontend:** Vitest + Testing Library tests for the PIN pad (keyboard and taps), money parsing, the UPI intent, payment results and animations (success/failure/reversed marks, the money-flow progress, processing → result hand-off), the SMS toast and demo-phone inbox, checkout logic, the merchant console, bank pages and staff pages.
+- **E2E (Playwright, 6 specs):**
   - onboard → link bank → set PIN → pay a UPI ID → the recipient sees the credit → the bank statement shows the UTR;
   - collect request approved with PIN;
   - net-banking login + NEFT transfer;
   - Demo Store checkout via UPI sandbox with merchant-side signature verification;
-  - Demo Store card + OTP checkout.
+  - Demo Store card + OTP checkout;
+  - a payment sends a bank debit SMS: the notification slides in, the message is in the demo-phone thread, and an anonymous visitor to `/phone` sees only OTPs for that number.
 
 ## Deployment (Neon + Render + Vercel)
 
@@ -357,14 +404,29 @@ The live demo above runs exactly this setup.
 
 All captured with Playwright from the running stack (`frontend/scripts/screenshots.mjs`).
 
-| | |
-|---|---|
-| ![Verify payee](docs/screenshots/app-pay-verify.png) | ![PIN pad](docs/screenshots/app-pin-pad.png) |
-| ![Payment success](docs/screenshots/app-payment-success.png) | ![Status timeline](docs/screenshots/app-txn-timeline.png) |
-| ![History](docs/screenshots/app-history.png) | ![Requests](docs/screenshots/app-requests.png) |
-| ![My QR](docs/screenshots/app-my-qr.png) | ![Insights](docs/screenshots/app-insights.png) |
+![Landing page](docs/screenshots/landing.png)
 
-![Dark mode](docs/screenshots/app-home-dark.png)
+**Paying, step by step:**
+
+| | | |
+|---|---|---|
+| ![Verify payee](docs/screenshots/app-pay-verify.png) | ![PIN pad](docs/screenshots/app-pin-pad.png) | ![Money moving through the network](docs/screenshots/app-payment-processing.png) |
+| ![Success with confetti and the bank SMS](docs/screenshots/app-payment-celebrate.png) | ![Payment success](docs/screenshots/app-payment-success.png) | ![Status timeline](docs/screenshots/app-txn-timeline.png) |
+
+**SMS on the demo phone:**
+
+| | | |
+|---|---|---|
+| ![SMS notification](docs/screenshots/app-sms-toast.png) | ![SMS inbox](docs/screenshots/app-sms-inbox.png) | ![Bank alert thread](docs/screenshots/app-sms-thread.png) |
+
+![Public demo phone](docs/screenshots/demo-phone.png)
+
+**More of the app:**
+
+| | | |
+|---|---|---|
+| ![History](docs/screenshots/app-history.png) | ![Requests](docs/screenshots/app-requests.png) | ![My QR](docs/screenshots/app-my-qr.png) |
+| ![Insights](docs/screenshots/app-insights.png) | ![Dark mode](docs/screenshots/app-home-dark.png) | |
 
 **Bank portal:** ![Aurora Bank dashboard](docs/screenshots/bank-dashboard.png)
 ![Statement with UPI UTRs](docs/screenshots/bank-statement.png)
@@ -387,7 +449,7 @@ All captured with Playwright from the running stack (`frontend/scripts/screensho
 ## What is simulated
 
 - **Banks, accounts and money.** The banks, IFSC codes, accounts, cards and balances are fictional, and all money lives on the internal ledger. There is no NPCI, sponsor bank or real UPI handle.
-- **OTPs.** They are fixed (`123456`) and shown in the UI in demo mode. No SMS is sent.
+- **OTPs.** They are fixed (`123456`) and shown in the UI in demo mode. They are also "sent" as SMS to the demo inbox; real SMS goes out only when `SMS_PROVIDER=twilio` is configured (see [SMS notifications](#sms-notifications)).
 - **Device binding.** It is a browser-generated device id.
 - **NEFT.** It settles instantly instead of in half-hourly batches.
 - **The checkout gateway.** It is a sandbox. Card payments debit a card-network clearing account, not a card issuer.
