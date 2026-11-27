@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import random
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -150,6 +150,7 @@ async def seed(session: AsyncSession) -> bool:
     counters = dict.fromkeys(banks, 100000)
     accounts_by_user: dict[str, list[Account]] = {}
     users: dict[str, PspUser] = {}
+    opening_seq = 0  # distinct timestamps keep the bank cash account's statement order exact
     for c in CUSTOMERS:
         user_accounts: list[Account] = []
         for i, code in enumerate(c.banks):
@@ -184,7 +185,10 @@ async def seed(session: AsyncSession) -> bool:
             await session.flush()
             await session.refresh(acct)
             amount = c.opening if i == 0 else c.opening // 3
-            await deposit(session, acct, amount, "Opening balance", at=start)
+            opening_seq += 1
+            await deposit(
+                session, acct, amount, "Opening balance", at=start + timedelta(seconds=opening_seq)
+            )
             user_accounts.append(acct)
         if c.handle:
             user = PspUser(
@@ -264,8 +268,25 @@ async def seed(session: AsyncSession) -> bool:
     settlement = {
         code: await system_account(session, b.id, SETTLEMENT) for code, b in banks.items()
     }
-    for n in range(300):
-        at = start + timedelta(days=2, minutes=rng.randint(0, 59 * 24 * 60))
+    # Statements display lines by date and each line stores its running balance, so backdated
+    # history must be posted in chronological order: sort the UPI timestamps and interleave the
+    # bank transfers (below) at their own dates.
+    history_times = sorted(
+        start + timedelta(days=2, minutes=rng.randint(0, 59 * 24 * 60)) for _ in range(300)
+    )
+    transfer_times = [
+        start + timedelta(days=3 + i * 4, hours=rng.randint(9, 18)) for i in range(12)
+    ]
+    for n, at in enumerate(history_times):
+        while transfer_times and transfer_times[0] <= at:
+            await _seed_bank_transfer(
+                session,
+                rng,
+                accounts_by_user,
+                settlement,
+                transfer_times.pop(0),
+                11 - len(transfer_times),
+            )
         payer_h = rng.choice(people)
         payee_h = (
             "nimbubrew" if rng.random() < 0.25 else rng.choice([h for h in handles if h != payer_h])
@@ -359,7 +380,7 @@ async def seed(session: AsyncSession) -> bool:
                 kind="debit_leg",
                 narration=f"UPI / To / {payee.full_name} / UTR {txn.utr} / {note}",
                 txn_id=txn.id,
-                at=at,
+                at=at + timedelta(milliseconds=latency // 3),
             )
             session.add(
                 TxnEvent(
@@ -376,7 +397,7 @@ async def seed(session: AsyncSession) -> bool:
                 kind="credit_leg",
                 narration=f"UPI / From / {payer.full_name} / UTR {txn.utr} / {note}",
                 txn_id=txn.id,
-                at=at,
+                at=at + timedelta(milliseconds=latency * 2 // 3),
             )
             session.add(
                 TxnEvent(
@@ -401,7 +422,7 @@ async def seed(session: AsyncSession) -> bool:
                 kind="reversal",
                 narration=f"Reversal PAY UTR {txn.utr}",
                 txn_id=txn.id,
-                at=at,
+                at=at + timedelta(milliseconds=latency),
             )
             session.add(
                 TxnEvent(
@@ -423,55 +444,15 @@ async def seed(session: AsyncSession) -> bool:
         if n % 50 == 0:
             await session.flush()
 
-    # A few NEFT/IMPS transfers between bank-only customers.
-    for i in range(12):
-        at = start + timedelta(days=3 + i * 4, hours=rng.randint(9, 18))
-        a_name, b_name = rng.sample(
-            ["Sanjay Kulkarni", "Fatima Sheikh", "Rohan Das", "Lakshmi Nair", "Vikram Singh"], 2
-        )
-        a, b2 = accounts_by_user[a_name][0], accounts_by_user[b_name][0]
-        amount = rng.choice([2500, 5000, 7500, 12000, 20000]) * 100
-        mode = TxnType.neft if i % 2 else TxnType.imps
-        txn = Transaction(
-            utr=new_ref(),
-            rrn=new_ref(),
-            txn_type=mode,
-            channel="netbanking",
-            status=TxnStatus.success,
-            amount_paise=amount,
-            note=f"{mode.value} transfer",
-            category="transfer",
-            payer_name=a_name,
-            payee_name=b_name,
-            payer_account_id=a.id,
-            payee_account_id=b2.id,
-            payer_bank_code=a.bank.code,
-            payee_bank_code=b2.bank.code,
-            latency_ms=rng.randint(200, 900),
-            created_at=at,
-            updated_at=at,
-            completed_at=at,
-        )
-        session.add(txn)
-        await session.flush()
-        await post(
+    # Bank transfers dated after the last UPI payment.
+    while transfer_times:
+        await _seed_bank_transfer(
             session,
-            [Leg(a.id, -amount), Leg(settlement[a.bank.code].id, amount)],
-            kind="debit_leg",
-            narration=f"{mode.value} / To / {b_name} / UTR {txn.utr}",
-            txn_id=txn.id,
-            at=at,
-        )
-        await post(
-            session,
-            [Leg(settlement[b2.bank.code].id, -amount), Leg(b2.id, amount)],
-            kind="credit_leg",
-            narration=f"{mode.value} / From / {a_name} / UTR {txn.utr}",
-            txn_id=txn.id,
-            at=at,
-        )
-        session.add(
-            TxnEvent(txn_id=txn.id, status="SUCCESS", detail=f"{mode.value} settled", created_at=at)
+            rng,
+            accounts_by_user,
+            settlement,
+            transfer_times.pop(0),
+            11 - len(transfer_times),
         )
     await session.commit()
 
@@ -629,6 +610,64 @@ async def seed(session: AsyncSession) -> bool:
         await session.commit()
     log.info("seed_complete", users=len(users), customers=len(CUSTOMERS))
     return True
+
+
+async def _seed_bank_transfer(
+    session: AsyncSession,
+    rng: random.Random,
+    accounts_by_user: dict[str, list[Account]],
+    settlement: dict[str, Account],
+    at: datetime,
+    i: int,
+) -> None:
+    """One NEFT/IMPS transfer between bank-only customers, posted at its historical date."""
+    a_name, b_name = rng.sample(
+        ["Sanjay Kulkarni", "Fatima Sheikh", "Rohan Das", "Lakshmi Nair", "Vikram Singh"], 2
+    )
+    a, b2 = accounts_by_user[a_name][0], accounts_by_user[b_name][0]
+    amount = rng.choice([2500, 5000, 7500, 12000, 20000]) * 100
+    mode = TxnType.neft if i % 2 else TxnType.imps
+    txn = Transaction(
+        utr=new_ref(),
+        rrn=new_ref(),
+        txn_type=mode,
+        channel="netbanking",
+        status=TxnStatus.success,
+        amount_paise=amount,
+        note=f"{mode.value} transfer",
+        category="transfer",
+        payer_name=a_name,
+        payee_name=b_name,
+        payer_account_id=a.id,
+        payee_account_id=b2.id,
+        payer_bank_code=a.bank.code,
+        payee_bank_code=b2.bank.code,
+        latency_ms=rng.randint(200, 900),
+        created_at=at,
+        updated_at=at,
+        completed_at=at,
+    )
+    session.add(txn)
+    await session.flush()
+    await post(
+        session,
+        [Leg(a.id, -amount), Leg(settlement[a.bank.code].id, amount)],
+        kind="debit_leg",
+        narration=f"{mode.value} / To / {b_name} / UTR {txn.utr}",
+        txn_id=txn.id,
+        at=at,
+    )
+    await post(
+        session,
+        [Leg(settlement[b2.bank.code].id, -amount), Leg(b2.id, amount)],
+        kind="credit_leg",
+        narration=f"{mode.value} / From / {a_name} / UTR {txn.utr}",
+        txn_id=txn.id,
+        at=at + timedelta(seconds=1),
+    )
+    session.add(
+        TxnEvent(txn_id=txn.id, status="SUCCESS", detail=f"{mode.value} settled", created_at=at)
+    )
 
 
 async def main() -> None:

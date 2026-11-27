@@ -171,7 +171,7 @@ async def statement(
         .join(JournalEntry, JournalEntry.id == JournalLine.entry_id)
         .outerjoin(Transaction, Transaction.id == JournalEntry.txn_id)
         .where(JournalLine.account_id == account_id)
-        .order_by(JournalLine.created_at.desc(), JournalLine.id)
+        .order_by(JournalLine.created_at.desc(), JournalLine.id.desc())
         .limit(limit)
     )
     if start:
