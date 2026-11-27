@@ -20,6 +20,7 @@ PayNova models the whole UPI ecosystem as one deployable service:
 
 ## Contents
 
+- [Live demo](#live-demo)
 - [Features](#features)
 - [Architecture](#architecture)
 - [Tech stack](#tech-stack)
@@ -32,6 +33,17 @@ PayNova models the whole UPI ecosystem as one deployable service:
 - [Key engineering decisions](#key-engineering-decisions)
 - [Screenshots](#screenshots)
 - [What is simulated](#what-is-simulated)
+
+## Live demo
+
+| | |
+|---|---|
+| **App** | [paynova-upi.vercel.app](https://paynova-upi.vercel.app) |
+| **API docs** | [paynova-api.onrender.com/docs](https://paynova-api.onrender.com/docs) |
+| **Health** | [paynova-api.onrender.com/health](https://paynova-api.onrender.com/health) |
+| **Demo login** | PayNova app: mobile `9876500001`, OTP `123456`, UPI PIN `1234` · Bank portal: `AURB100001` / `Demo@1234` · Ops: `ops@paynova.demo` / `Admin@1234` |
+
+> Free tier: the API sleeps after 15 minutes idle, so the first request takes about a minute. Open the health link first. All money is simulated.
 
 ## Features
 
@@ -296,7 +308,7 @@ docker compose up -d --build --wait && cd frontend && npx playwright test
 
 ## Deployment (Neon + Render + Vercel)
 
-The code is deploy-ready. Nothing is deployed yet.
+The live demo above runs exactly this setup.
 
 1. **Database → Neon.** Create a project and copy the connection string. A plain
    `postgresql://…?sslmode=require` URL works as is: the API converts it for asyncpg and moves
