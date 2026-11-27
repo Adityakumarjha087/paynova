@@ -1,14 +1,17 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, CreditCard, IndianRupee, KeyRound, Landmark, QrCode, RotateCcw, Smartphone, TrendingUp, Wallet, Webhook, XCircle } from "lucide-react";
+import { motion } from "motion/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, StatCard } from "@/components/ui/card";
 import { ErrorState, Skeleton } from "@/components/ui/feedback";
 import { Input, Label } from "@/components/ui/input";
 import { ApiError, del, post } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import { rupees, toPaise } from "@/lib/format";
 import type { GatewayOrder, GatewayPayment } from "@/lib/types";
 import { epochToDate, merchantApi, SecretOnce, Table } from "./common";
@@ -74,45 +77,102 @@ function msg(e: unknown) {
 
 function Loading({ error, retry }: { error?: unknown; retry: () => void }) {
   if (error) return <ErrorState message={msg(error)} onRetry={retry} />;
-  return <Skeleton className="h-40 w-full" />;
+  return (
+    <div className="space-y-3" aria-busy="true">
+      <Skeleton className="h-10 w-full" />
+      <Skeleton className="h-14 w-full" />
+      <Skeleton className="h-14 w-full" />
+      <Skeleton className="h-14 w-full" />
+    </div>
+  );
 }
+
+const METHOD_ICONS: Record<string, typeof CreditCard> = { card: CreditCard, upi: Smartphone, netbanking: Landmark, wallet: Wallet, qr: QrCode };
+const METHOD_COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)"];
 
 export function OverviewTab() {
   const q = useQuery({ queryKey: ["m-overview"], queryFn: () => merchantApi<Overview>("/overview") });
   if (!q.data) return <Loading error={q.error} retry={() => void q.refetch()} />;
   const d = q.data;
-  const kpis = [
-    { label: "Captured volume", value: rupees(d.captured_paise) },
-    { label: "Captured payments", value: String(d.captured_count) },
-    { label: "Refunded", value: rupees(d.refunded_paise) },
-    { label: "Success rate", value: d.success_rate == null ? "—" : `${d.success_rate}%` },
-  ];
+  const methods = Object.entries(d.by_method).sort((x, y) => y[1] - x[1]);
+  const methodTotal = methods.reduce((sum, [, c]) => sum + c, 0);
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {kpis.map((k) => (
-          <Card key={k.label}>
-            <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground">{k.label}</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums">{k.value}</p>
-            </CardContent>
-          </Card>
-        ))}
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label="Captured volume" value={rupees(d.captured_paise)} icon={<IndianRupee className="h-5 w-5" />} tone="brand" className="col-span-2 lg:col-span-1" />
+        <StatCard label="Captured payments" value={String(d.captured_count)} icon={<TrendingUp className="h-5 w-5" />} tone="emerald" />
+        <StatCard label="Refunded" value={rupees(d.refunded_paise)} icon={<RotateCcw className="h-5 w-5" />} tone="amber" />
+        <StatCard
+          label="Success rate"
+          value={d.success_rate == null ? "—" : `${d.success_rate}%`}
+          hint={`${d.failed_count} failed`}
+          icon={<CheckCircle2 className="h-5 w-5" />}
+          tone="violet"
+        />
       </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Payment methods</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-3 text-sm">
-          {Object.keys(d.by_method).length === 0 && <p className="text-muted-foreground">No captured payments yet.</p>}
-          {Object.entries(d.by_method).map(([m, c]) => (
-            <span key={m} className="rounded-full bg-muted px-3 py-1">
-              {m}: <strong>{c}</strong>
-            </span>
-          ))}
-          <span className="rounded-full bg-muted px-3 py-1">failed: <strong>{d.failed_count}</strong></span>
-        </CardContent>
-      </Card>
+      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <Card>
+          <CardHeader>
+            <CardTitle>Payment methods</CardTitle>
+            <CardDescription>Share of captured payments by method.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm">
+            {methods.length === 0 && <p className="text-muted-foreground">No captured payments yet.</p>}
+            {methods.map(([m, c], i) => {
+              const Icon = METHOD_ICONS[m] ?? CreditCard;
+              const pct = methodTotal ? Math.round((c / methodTotal) * 100) : 0;
+              const color = METHOD_COLORS[i % METHOD_COLORS.length];
+              return (
+                <div key={m}>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <span className={cn("flex items-center gap-2 font-medium", m.length <= 3 ? "uppercase" : "capitalize")}>
+                      <span aria-hidden className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted text-foreground/80">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      {m}: <strong>{c}</strong>
+                    </span>
+                    <span className="text-xs font-semibold tabular-nums text-muted-foreground">{pct}%</span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+                    <motion.div
+                      className="h-full rounded-full"
+                      style={{ background: `linear-gradient(90deg, color-mix(in oklab, ${color} 70%, transparent), ${color})` }}
+                      initial={{ width: 0 }}
+                      animate={{ width: `${pct}%` }}
+                      transition={{ duration: 0.7, delay: 0.1 + i * 0.08, ease: [0.16, 1, 0.3, 1] }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+            <p className="flex items-center gap-2 border-t border-border pt-3 text-muted-foreground">
+              <XCircle className="h-4 w-4 text-destructive" aria-hidden /> failed: <strong className="text-foreground">{d.failed_count}</strong>
+            </p>
+          </CardContent>
+        </Card>
+        <Card className="relative overflow-hidden">
+          <CardHeader>
+            <CardTitle>Your sandbox</CardTitle>
+            <CardDescription>Everything here runs on simulated money.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <dl className="space-y-3 text-sm">
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-3 py-2">
+                <dt className="text-muted-foreground">Settlement UPI ID</dt>
+                <dd className="break-all font-mono text-xs font-semibold">{d.merchant.vpa}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-3 py-2">
+                <dt className="text-muted-foreground">Category</dt>
+                <dd className="font-semibold capitalize">{d.merchant.category ?? "—"}</dd>
+              </div>
+            </dl>
+            <ul className="mt-4 space-y-2 text-xs text-muted-foreground">
+              <li className="flex items-center gap-2"><KeyRound className="h-3.5 w-3.5 text-primary" aria-hidden /> Create keys under API keys</li>
+              <li className="flex items-center gap-2"><Webhook className="h-3.5 w-3.5 text-primary" aria-hidden /> Add an endpoint under Webhooks</li>
+            </ul>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
@@ -126,7 +186,7 @@ export function OrdersTab() {
         <tr key={o.id}>
           <td className="px-3 py-2 font-mono text-xs">{o.id}</td>
           <td className="px-3 py-2">{o.receipt ?? "—"}</td>
-          <td className="px-3 py-2 tabular-nums">{rupees(o.amount)}</td>
+          <td className="whitespace-nowrap px-3 py-2 font-semibold tabular-nums">{rupees(o.amount)}</td>
           <td className="px-3 py-2"><StatusBadge status={o.status} /></td>
           <td className="px-3 py-2">{o.attempts}</td>
           <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">{epochToDate(o.created_at)}</td>
@@ -163,25 +223,28 @@ export function RefundDialog({ payment, onClose }: { payment: GatewayPayment; on
     m.mutate(paise);
   };
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="refund-title"
-        className="w-full max-w-sm rounded-xl border border-border bg-card p-5 shadow-lg"
+        className="animate-fade-up w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-[var(--shadow-lift)]"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.key === "Escape" && onClose()}
       >
-        <h2 id="refund-title" className="font-semibold">Refund payment</h2>
+        <span aria-hidden className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <RotateCcw className="h-5 w-5" />
+        </span>
+        <h2 id="refund-title" className="text-lg font-bold tracking-tight">Refund payment</h2>
         <p className="mt-1 font-mono text-xs text-muted-foreground">{payment.id}</p>
-        <p className="mt-2 text-sm">Refundable: <strong>{rupees(refundable)}</strong></p>
+        <p className="mt-3 flex items-center justify-between rounded-xl bg-muted/60 px-3 py-2 text-sm">Refundable: <strong className="tabular-nums">{rupees(refundable)}</strong></p>
         <fieldset className="mt-3 space-y-2 text-sm">
           <legend className="sr-only">Refund type</legend>
-          <label className="flex items-center gap-2">
-            <input type="radio" name="refund-mode" checked={mode === "full"} onChange={() => setMode("full")} /> Full refund
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-border px-3 py-2 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+            <input type="radio" className="accent-[var(--primary)]" name="refund-mode" checked={mode === "full"} onChange={() => setMode("full")} /> Full refund
           </label>
-          <label className="flex items-center gap-2">
-            <input type="radio" name="refund-mode" checked={mode === "partial"} onChange={() => setMode("partial")} /> Partial refund
+          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-border px-3 py-2 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+            <input type="radio" className="accent-[var(--primary)]" name="refund-mode" checked={mode === "partial"} onChange={() => setMode("partial")} /> Partial refund
           </label>
         </fieldset>
         {mode === "partial" && (
@@ -214,7 +277,7 @@ export function PaymentsTab() {
               <td className="px-3 py-2 font-mono text-xs">{p.id}</td>
               <td className="px-3 py-2 font-mono text-xs">{p.order_id}</td>
               <td className="px-3 py-2">{p.method}{p.card_last4 ? ` ··${p.card_last4}` : p.vpa ? ` · ${p.vpa}` : p.bank ? ` · ${p.bank}` : ""}</td>
-              <td className="px-3 py-2 tabular-nums">{rupees(p.amount)}</td>
+              <td className="whitespace-nowrap px-3 py-2 font-semibold tabular-nums">{rupees(p.amount)}</td>
               <td className="px-3 py-2 tabular-nums">{p.amount_refunded ? rupees(p.amount_refunded) : "—"}</td>
               <td className="px-3 py-2"><StatusBadge status={p.status} /></td>
               <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">{epochToDate(p.created_at)}</td>
@@ -256,8 +319,8 @@ export function SettlementsTab() {
   const q = useQuery({ queryKey: ["m-settlements"], queryFn: () => merchantApi<Settlement[]>("/settlements") });
   if (!q.data) return <Loading error={q.error} retry={() => void q.refetch()} />;
   return (
-    <div className="space-y-2">
-      <p className="text-xs text-muted-foreground">
+    <div className="space-y-3">
+      <p className="rounded-xl border border-border bg-card/60 px-3 py-2 text-xs text-muted-foreground">
         Sandbox settles to your linked bank account at capture (T+0) with zero fees; this view groups it by day.
       </p>
       <Table head={["Settlement", "Date", "Payments", "Gross", "Refunds", "Fees", "Net", "Status"]} empty={q.data.length === 0}>
@@ -269,7 +332,7 @@ export function SettlementsTab() {
             <td className="px-3 py-2 tabular-nums">{rupees(s.gross)}</td>
             <td className="px-3 py-2 tabular-nums">{rupees(s.refunds)}</td>
             <td className="px-3 py-2 tabular-nums">{rupees(s.fees)}</td>
-            <td className="px-3 py-2 font-medium tabular-nums">{rupees(s.net)}</td>
+            <td className="whitespace-nowrap px-3 py-2 font-bold tabular-nums text-success">{rupees(s.net)}</td>
             <td className="px-3 py-2"><StatusBadge status={s.status === "settled" ? "processed" : s.status} /></td>
           </tr>
         ))}
@@ -297,10 +360,17 @@ export function KeysTab() {
   });
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">Use these with HTTP Basic auth against /gateway/v1.</p>
+      <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="flex items-center gap-3">
+          <span aria-hidden className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <KeyRound className="h-5 w-5" />
+          </span>
+          <p className="text-sm text-muted-foreground">
+            Use these with HTTP Basic auth against <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">/gateway/v1</code>.
+          </p>
+        </div>
         <Button onClick={() => create.mutate()} disabled={create.isPending}>Generate key</Button>
-      </div>
+      </Card>
       {secret && (
         <SecretOnce
           title="New API key created"
@@ -371,7 +441,7 @@ export function WebhooksTab() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Add webhook endpoint</CardTitle>
+          <CardTitle className="flex items-center gap-2"><Webhook className="h-4 w-4 text-primary" aria-hidden /> Add webhook endpoint</CardTitle>
         </CardHeader>
         <CardContent>
           <form
@@ -388,11 +458,12 @@ export function WebhooksTab() {
               <Input id="webhook-url" placeholder="https://example.com/webhooks/paynova" value={url} onChange={(e) => setUrl(e.target.value)} />
             </div>
             <fieldset>
-              <legend className="text-sm font-medium">Events (none selected = all)</legend>
+              <legend className="text-sm font-semibold">Events (none selected = all)</legend>
               <div className="mt-2 flex flex-wrap gap-3 text-sm">
                 {WEBHOOK_EVENTS.map((ev) => (
-                  <label key={ev} className="flex items-center gap-1.5">
+                  <label key={ev} className="flex cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 py-1.5 transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:checked]:text-primary">
                     <input
+                      className="accent-[var(--primary)]"
                       type="checkbox"
                       checked={events.includes(ev)}
                       onChange={(e) => setEvents((cur) => (e.target.checked ? [...cur, ev] : cur.filter((x) => x !== ev)))}
@@ -413,7 +484,7 @@ export function WebhooksTab() {
         </CardContent>
       </Card>
       <section aria-labelledby="endpoints-h">
-        <h2 id="endpoints-h" className="mb-2 font-semibold">Endpoints</h2>
+        <h2 id="endpoints-h" className="mb-3 text-lg font-bold tracking-tight">Endpoints</h2>
         {!hooks.data ? (
           <Loading error={hooks.error} retry={() => void hooks.refetch()} />
         ) : (
@@ -432,7 +503,7 @@ export function WebhooksTab() {
         )}
       </section>
       <section aria-labelledby="deliveries-h">
-        <h2 id="deliveries-h" className="mb-2 font-semibold">Delivery log</h2>
+        <h2 id="deliveries-h" className="mb-3 flex items-center gap-2 text-lg font-bold tracking-tight">Delivery log <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">auto-refreshes</span></h2>
         {!deliveries.data ? (
           <Loading error={deliveries.error} retry={() => void deliveries.refetch()} />
         ) : (

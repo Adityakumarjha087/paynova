@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Inbox, ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { request } from "@/lib/api";
@@ -38,34 +38,50 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
 
 export function Table({ head, children, empty }: { head: string[]; children: React.ReactNode; empty?: boolean }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
-      <table className="w-full text-sm">
-        <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
-          <tr>
-            {head.map((h) => (
-              <th key={h} scope="col" className="whitespace-nowrap px-3 py-2 font-medium">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">{children}</tbody>
-      </table>
-      {empty && <p className="p-6 text-center text-sm text-muted-foreground">Nothing here yet.</p>}
+    <div className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[var(--shadow-soft)] dark:border-border dark:shadow-none">
+      <div className="max-h-[70vh] overflow-auto">
+        <table className="w-full text-sm">
+          <thead className="sticky top-0 z-10 bg-muted/90 text-left text-[11px] uppercase tracking-wider text-muted-foreground backdrop-blur">
+            <tr>
+              {head.map((h, i) => (
+                <th key={`${h}-${i}`} scope="col" className="whitespace-nowrap px-4 py-2.5 font-semibold">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/70 [&>tr]:transition-colors [&>tr:hover]:bg-muted/50 [&_td]:px-4 [&_td]:py-3">{children}</tbody>
+        </table>
+      </div>
+      {empty && (
+        <div className="flex flex-col items-center gap-2 p-10 text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+            <Inbox className="h-6 w-6" aria-hidden />
+          </span>
+          <p className="text-sm text-muted-foreground">Nothing here yet.</p>
+        </div>
+      )}
     </div>
   );
 }
 
 export function SecretOnce({ title, rows, onClose }: { title: string; rows: { label: string; value: string }[]; onClose: () => void }) {
   return (
-    <div role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-4">
-      <p className="font-medium">{title}</p>
-      <p className="mt-1 text-xs text-muted-foreground">Copy it now — the secret is shown only once.</p>
+    <div role="alert" className="rounded-2xl border border-warning/40 bg-gradient-to-br from-warning/15 to-warning/5 p-4">
+      <div className="flex items-start gap-3">
+        <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-warning/20 text-warning">
+          <ShieldAlert className="h-5 w-5" />
+        </span>
+        <div className="min-w-0">
+          <p className="font-semibold">{title}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Copy it now — the secret is shown only once.</p>
+        </div>
+      </div>
       <div className="mt-3 space-y-2">
         {rows.map((r) => (
           <div key={r.label} className="flex flex-wrap items-center gap-2">
-            <span className="w-24 text-xs text-muted-foreground">{r.label}</span>
-            <code className="flex-1 break-all rounded bg-card px-2 py-1 text-xs" data-testid={`secret-${r.label.toLowerCase().replace(/\s/g, "-")}`}>
+            <span className="w-24 text-xs font-medium text-muted-foreground">{r.label}</span>
+            <code className="min-w-0 flex-1 break-all rounded-lg border border-border bg-card px-2.5 py-1.5 font-mono text-xs" data-testid={`secret-${r.label.toLowerCase().replace(/\s/g, "-")}`}>
               {r.value}
             </code>
             <CopyButton value={r.value} label={`Copy ${r.label}`} />
