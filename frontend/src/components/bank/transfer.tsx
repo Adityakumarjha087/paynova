@@ -1,10 +1,12 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Clock, Trash2 } from "lucide-react";
+import { ArrowLeftRight, CheckCircle2, Clock, Trash2, XCircle } from "lucide-react";
+import { FadeIn } from "@/components/motion/transitions";
 import { useState } from "react";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/status-badge";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, EmptyState, Skeleton } from "@/components/ui/feedback";
@@ -13,15 +15,19 @@ import { bankApi, del, newIdempotencyKey, post } from "@/lib/api";
 import { IFSC_RE, dateTime, rupees, toPaise } from "@/lib/format";
 import type { Txn } from "@/lib/types";
 import { useBank } from "./bank-frame";
-import { errorMessage } from "./bank-ui";
+import { PageHeader, errorMessage } from "./bank-ui";
 import type { Beneficiary } from "./bank-types";
 import { useBankMe } from "./dashboard";
 
 export function TransferView() {
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">Fund transfer</h1>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <PageHeader
+        title="Fund transfer"
+        description="Send money over NEFT or IMPS to any simulated bank."
+        icon={<ArrowLeftRight className="h-5 w-5" />}
+      />
+      <div className="grid gap-6 xl:grid-cols-2">
         <TransferForm />
         <BeneficiaryPanel />
       </div>
@@ -114,8 +120,8 @@ function TransferForm() {
                 ))}
               </Select>
               {ben?.cooling && (
-                <p className="flex items-center gap-1 text-xs text-warning">
-                  <Clock className="h-3.5 w-3.5" aria-hidden /> New beneficiary: transfers are limited to{" "}
+                <p className="flex items-start gap-1.5 rounded-lg bg-warning/10 px-2.5 py-1.5 text-xs text-warning">
+                  <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden /> New beneficiary: transfers are limited to{" "}
                   {rupees(ben.cooling_limit_paise)} until {dateTime(ben.active_after)}.
                 </p>
               )}
@@ -150,25 +156,39 @@ function TransferForm() {
                 Enter an amount greater than zero with at most 2 decimals.
               </p>
             )}
-            <Button type="submit" disabled={!paise || !ben || send.isPending}>
+            <Button type="submit" size="lg" disabled={!paise || !ben || send.isPending}>
               {send.isPending ? "Processing…" : "Transfer now"}
             </Button>
           </form>
         )}
         {result && (
-          <div className="mt-4 rounded-lg border border-border p-4" role="status" data-testid="transfer-result">
-            <div className="flex items-center justify-between">
-              <p className="flex items-center gap-2 font-medium">
-                {result.status === "SUCCESS" && <CheckCircle2 className="h-5 w-5 text-success" aria-hidden />}
-                {result.type} {rupees(result.amount_paise)} to {result.payee_name}
+          <FadeIn
+            key={result.id}
+            className={
+              "mt-5 rounded-2xl border p-4 " +
+              (result.status === "SUCCESS" ? "border-success/30 bg-success/5" : "border-destructive/30 bg-destructive/5")
+            }
+            role="status"
+            data-testid="transfer-result"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <p className="flex items-start gap-2.5 font-semibold">
+                {result.status === "SUCCESS" ? (
+                  <CheckCircle2 className="h-6 w-6 shrink-0 text-success" aria-hidden />
+                ) : (
+                  <XCircle className="h-6 w-6 shrink-0 text-destructive" aria-hidden />
+                )}
+                <span>
+                  {result.type} {rupees(result.amount_paise)} to {result.payee_name}
+                </span>
               </p>
               <StatusBadge status={result.status} />
             </div>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-2 pl-8 text-sm text-muted-foreground">
               UTR <span className="font-mono font-medium text-foreground">{result.utr}</span>
             </p>
-            {result.failure_reason && <p className="mt-1 text-sm text-destructive">{result.failure_reason}</p>}
-          </div>
+            {result.failure_reason && <p className="mt-1 pl-8 text-sm text-destructive">{result.failure_reason}</p>}
+          </FadeIn>
         )}
       </CardContent>
     </Card>
@@ -262,18 +282,21 @@ function BeneficiaryPanel() {
           </Button>
         </form>
         {bens.data?.length ? (
-          <ul className="divide-y divide-border">
+          <ul className="flex flex-col gap-2">
             {bens.data.map((b) => (
-              <li key={b.id} className="flex items-center justify-between py-2 text-sm">
-                <div>
-                  <p className="font-medium">
+              <li key={b.id} className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/30 px-3 py-2.5 text-sm">
+                <div className="flex min-w-0 items-center gap-3">
+                  <Avatar name={b.name} size="sm" />
+                  <div className="min-w-0">
+                  <p className="truncate font-medium">
                     {b.name} {b.nickname && <span className="text-muted-foreground">({b.nickname})</span>}
                   </p>
-                  <p className="font-mono text-xs text-muted-foreground">
+                  <p className="truncate font-mono text-xs text-muted-foreground">
                     {b.account_number} · {b.ifsc}
                   </p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1">
                   {b.cooling ? <Badge tone="warning">Cooling</Badge> : <Badge tone="success">Active</Badge>}
                   <Button variant="ghost" size="icon" aria-label={`Remove ${b.name}`} onClick={() => remove.mutate(b.id)}>
                     <Trash2 className="h-4 w-4" />

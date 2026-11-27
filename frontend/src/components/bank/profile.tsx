@@ -2,14 +2,16 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { KeyRound, UserRound } from "lucide-react";
 import { toast } from "sonner";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorState, Skeleton } from "@/components/ui/feedback";
 import { Input, Label } from "@/components/ui/input";
 import { bankApi, post } from "@/lib/api";
 import { useBank } from "./bank-frame";
-import { errorMessage } from "./bank-ui";
+import { PageHeader, errorMessage } from "./bank-ui";
 import type { BankCustomer } from "./bank-types";
 
 export function ProfileView() {
@@ -38,17 +40,26 @@ export function ProfileView() {
     ["Customer since", p.member_since ?? "—"],
   ];
   return (
+    <div className="flex flex-col gap-5">
+    <PageHeader title="Profile & security" description="Your details at this bank and your net-banking password." icon={<UserRound className="h-5 w-5" />} />
     <div className="grid gap-6 md:grid-cols-2">
-      <Card>
+      <Card className="overflow-hidden">
+        <div className="bg-hero flex items-center gap-4 p-5 text-white">
+          <Avatar name={p.full_name} size="lg" className="ring-white/40" />
+          <div className="min-w-0">
+            <p className="truncate text-lg font-bold">{p.full_name}</p>
+            <p className="font-mono text-xs text-white/80">{p.customer_id}</p>
+          </div>
+        </div>
         <CardHeader>
           <CardTitle>Profile</CardTitle>
         </CardHeader>
         <CardContent>
           <dl className="grid gap-2 text-sm">
             {rows.map(([k, v]) => (
-              <div key={k} className="grid grid-cols-2">
+              <div key={k} className="grid grid-cols-2 gap-2 border-b border-border/50 pb-2 last:border-0">
                 <dt className="text-muted-foreground">{k}</dt>
-                <dd className="font-medium">{v}</dd>
+                <dd className="break-words font-medium">{v}</dd>
               </div>
             ))}
           </dl>
@@ -56,7 +67,7 @@ export function ProfileView() {
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Change password</CardTitle>
+          <CardTitle className="flex items-center gap-2"><KeyRound className="h-4 w-4 text-primary" aria-hidden /> Change password</CardTitle>
         </CardHeader>
         <CardContent>
           <form
@@ -81,6 +92,7 @@ export function ProfileView() {
           </form>
         </CardContent>
       </Card>
+    </div>
     </div>
   );
 }

@@ -12,7 +12,7 @@ import { Input, Label } from "@/components/ui/input";
 import { bankApi, patch, post } from "@/lib/api";
 import { paiseToInput, rupees } from "@/lib/format";
 import { useBank } from "./bank-frame";
-import { errorMessage } from "./bank-ui";
+import { BankEmblem, BankMotif, PageHeader, errorMessage } from "./bank-ui";
 import type { DebitCardInfo } from "./bank-types";
 
 export function CardsView() {
@@ -22,7 +22,7 @@ export function CardsView() {
   if (cards.isError) return <ErrorState message={errorMessage(cards.error)} onRetry={() => void cards.refetch()} />;
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">Debit cards</h1>
+      <PageHeader title="Debit cards" description="Block, unblock and set limits on your simulated cards." icon={<CreditCard className="h-5 w-5" />} />
       {cards.data?.length ? (
         <div className="grid gap-4 md:grid-cols-2">
           {cards.data.map((c) => (
@@ -61,15 +61,24 @@ function CardTile({ card }: { card: DebitCardInfo }) {
   return (
     <Card>
       <CardHeader>
-        <div className="rounded-xl bg-brand p-4 text-white">
+        <div className="bg-hero relative isolate aspect-[1.586] w-full max-w-sm overflow-hidden rounded-2xl p-5 text-white shadow-[var(--shadow-lift)]">
+          <BankMotif theme={bank.theme} className="-bottom-16 -right-12 -z-10 h-56 w-56" />
           <div className="flex items-center justify-between">
-            <CreditCard className="h-6 w-6" aria-hidden />
-            <span className="text-xs uppercase tracking-wide">{card.network}</span>
+            <span className="flex items-center gap-2 text-sm font-bold">
+              <BankEmblem theme={bank.theme} onDark className="h-7 w-7" /> {bank.short_name}
+            </span>
+            <span className="text-xs font-bold uppercase tracking-widest">{card.network}</span>
           </div>
-          <p className="mt-6 font-mono text-lg tracking-widest">{card.masked}</p>
-          <p className="mt-1 text-xs opacity-80">
+          <span aria-hidden className="mt-5 block h-8 w-11 rounded-md bg-gradient-to-br from-[#f7e7a1] via-[#e2c25e] to-[#b8902a] shadow-inner" />
+          <p className="mt-3 font-mono text-lg tracking-[0.18em] sm:text-xl">{card.masked}</p>
+          <p className="mt-1 text-xs text-white/80">
             Valid thru {card.expiry} · Linked to {card.account}
           </p>
+          {card.status !== "active" && (
+            <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-sm font-bold uppercase tracking-widest backdrop-blur-[2px]">
+              Blocked
+            </span>
+          )}
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
@@ -98,11 +107,11 @@ function CardTile({ card }: { card: DebitCardInfo }) {
             Save limits
           </Button>
         </form>
-        <label className="flex items-center justify-between text-sm">
+        <label className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/30 px-3 py-2.5 text-sm font-medium">
           <span>Online transactions</span>
           <input
             type="checkbox"
-            className="h-4 w-4 accent-[var(--primary)]"
+            className="h-5 w-5 accent-[var(--primary)]"
             checked={card.online_enabled}
             onChange={(e) => save.mutate({ online_enabled: e.target.checked })}
             aria-label="Online transactions"
