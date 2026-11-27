@@ -43,6 +43,7 @@ from app.models import (
     TxnType,
     utcnow,
 )
+from app.notify.alerts import notify_transaction
 from app.rails import get_rail
 
 log = get_logger(__name__)
@@ -360,7 +361,7 @@ async def execute(req: PaymentRequest) -> Transaction:
 
 
 async def _finish(txn: Transaction) -> Transaction:
-    """Notify payer and payee (in-app + realtime)."""
+    """Notify payer and payee (in-app + realtime + bank SMS)."""
     amount = f"Rs {txn.amount_paise / 100:,.2f}"
     notes: list[tuple[uuid.UUID, str, str, str]] = []
     if txn.payer_user_id:
@@ -414,4 +415,6 @@ async def _finish(txn: Transaction) -> Transaction:
                         "status": txn.status.value,
                     },
                 )
+    # Bank SMS alerts (debit / credit / reversal / refund), after every commit above.
+    await notify_transaction(txn)
     return txn

@@ -33,6 +33,7 @@ from app.models import (
     Vpa,
     utcnow,
 )
+from app.notify import alerts
 from app.security import TokenClaims, hash_secret, mask_account, verify_secret
 from app.switch import service as switch
 from app.switch.service import Party, PaymentRequest
@@ -102,6 +103,7 @@ async def login(
     c.failed_logins = 0
     otp, code = await create_otp(session, "bank", str(c.id), "bank-login")
     await session.commit()
+    await alerts.notify_bank_login_otp(c.id, code)
     return {**otp_response(otp, code), "mobile_hint": "XXXXXX" + c.mobile[-4:]}
 
 

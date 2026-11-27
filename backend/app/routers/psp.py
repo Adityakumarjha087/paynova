@@ -35,6 +35,7 @@ from app.models import (
     TxnStatus,
     Vpa,
 )
+from app.notify import alerts
 from app.psp import service as psp
 from app.rails.upi_intent import build_intent
 from app.security import TokenClaims, create_stream_ticket, decode_token
@@ -71,6 +72,7 @@ async def _me(session: SessionDep, user: PspUser) -> dict[str, Any]:
 async def request_otp(body: S.OtpRequest, session: SessionDep) -> dict[str, object]:
     otp, code = await create_otp(session, "psp", body.mobile, "login")
     await session.commit()
+    await alerts.notify_psp_login_otp(body.mobile, code)
     return otp_response(otp, code)
 
 
@@ -210,9 +212,10 @@ async def remove_linked(linked_id: uuid.UUID, session: SessionDep, user: PspUser
     "/linked-accounts/{linked_id}/pin/otp", summary="OTP for setting/resetting the UPI PIN"
 )
 async def pin_otp(linked_id: uuid.UUID, session: SessionDep, user: PspUserDep) -> dict[str, object]:
-    await psp.get_linked(session, user, linked_id)
+    la = await psp.get_linked(session, user, linked_id)
     otp, code = await create_otp(session, "pin", user.mobile, f"pin:{linked_id}")
     await session.commit()
+    await alerts.notify_pin_otp(user.mobile, la.account_id, code)
     return otp_response(otp, code)
 
 
@@ -513,6 +516,7 @@ async def collect(body: S.CollectCreate, session: SessionDep, user: PspUserDep) 
     )
     await session.commit()
     await get_broker().publish(cr.payer_user_id, {"type": "collect_request", "id": str(cr.id)})
+    await alerts.notify_collects([cr.id])
     return S.collect_json(cr)
 
 
@@ -579,6 +583,7 @@ async def split(body: S.SplitCreate, session: SessionDep, user: PspUserDep) -> d
             await psp.create_collect(session, user, vpa, amount, body.note, split_group=group)
         )
     await session.commit()
+    await alerts.notify_collects([c.id for c in created])
     return {
         "split_group": str(group),
         "share_paise": share,

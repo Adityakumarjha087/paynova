@@ -44,6 +44,7 @@ from app.models import (
     WebhookEndpoint,
     utcnow,
 )
+from app.notify import alerts
 from app.rails.upi_intent import build_intent
 from app.security import constant_time_eq, hash_secret, hmac_sha256_hex, verify_secret
 from app.switch import service as switch
@@ -334,6 +335,7 @@ class PayParams:
     card_cvv: str | None = None
     bank_code: str | None = None
     simulate: str | None = None  # success / failure / timeout
+    contact: str | None = None  # payer mobile, optional (used for SMS)
 
 
 async def start_payment(
@@ -356,6 +358,7 @@ async def start_payment(
         method=method,
         amount_paise=order.amount_paise,
         simulate=params.simulate,
+        contact_mobile=params.contact,
         expires_at=utcnow() + timedelta(seconds=s.gateway_payment_timeout_seconds),
     )
     session.add(p)
@@ -403,6 +406,10 @@ async def start_payment(
         bank = await get_bank(session, params.bank_code or "")
         p.flow, p.bank_code, p.status = "redirect", bank.code, "requires_bank_auth"
     await session.commit()
+    if p.collect_id is not None:
+        await alerts.notify_collects([p.collect_id])
+    if p.status == "requires_otp":
+        await alerts.notify_card_otp(p.id, s.demo_otp)
     if simulate:
         return await simulate_outcome(session, p.public_id, simulate)
     return p
@@ -549,6 +556,7 @@ async def _move_and_capture(
     )
     await session.commit()
     _kick_delivery()
+    await alerts.notify_gateway_captured(p.id)
     return p
 
 
@@ -754,6 +762,7 @@ async def refund(
     )
     await session.commit()
     _kick_delivery()
+    await alerts.notify_gateway_refund(rf.id)
     return rf
 
 

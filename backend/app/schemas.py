@@ -267,6 +267,9 @@ class CheckoutPay(Strict):
     card_name: str | None = Field(default=None, max_length=80)
     bank_code: str | None = Field(default=None, max_length=8)
     simulate: Literal["success", "failure", "timeout"] | None = None
+    contact: Mobile | None = Field(
+        default=None, description="Payer mobile (optional): card OTP and payment SMS go here"
+    )
 
 
 class CheckoutOtp(Strict):

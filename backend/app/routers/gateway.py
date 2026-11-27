@@ -185,6 +185,7 @@ async def checkout_pay(order_id: str, body: S.CheckoutPay, session: SessionDep) 
             card_cvv=body.card_cvv,
             bank_code=body.bank_code,
             simulate=body.simulate,
+            contact=body.contact,
         ),
     )
     return await _checkout_payment(session, p)
