@@ -1,0 +1,61 @@
+name: paynova
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql+asyncpg://paynova:paynova@postgres:5432/paynova
+  ENVIRONMENT: ${ENVIRONMENT:-development}
+  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:21100}
+  JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-please-32-bytes!!}
+  GATEWAY_MASTER_SECRET: ${GATEWAY_MASTER_SECRET:-dev-only-gateway-master-change-me}
+  GATEWAY_PROVIDER: ${GATEWAY_PROVIDER:-demo}
+  RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+  RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+  RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+  DEMO_MODE: "true"
+  SEED_ON_START: "true"
+  LOG_JSON: "true"
+  REDIS_URL: ${REDIS_URL:-}
+  LLM_PROVIDER: ${LLM_PROVIDER:-fake}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  SELF_BASE_URL: http://localhost:8000
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: paynova
+      POSTGRES_PASSWORD: paynova
+      POSTGRES_DB: paynova
+    ports: ["${POSTGRES_PORT:-21110}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paynova"]
+      interval: 5s
+      retries: 10
+
+  # Optional: shared rate limits / pub-sub across replicas. Start with `--profile redis`
+  # and set REDIS_URL=redis://redis:6379/0. The API runs fine without it.
+  redis:
+    image: redis:7-alpine
+    profiles: ["redis"]
+    ports: ["${REDIS_PORT:-21111}:6379"]
+
+  backend:
+    build: ./backend
+    environment: *backend-env
+    ports: ["${BACKEND_PORT:-21101}:8000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:21101}
+    ports: ["${FRONTEND_PORT:-21100}:3000"]
+    depends_on:
+      backend: { condition: service_healthy }
+
+volumes:
+  pgdata:
