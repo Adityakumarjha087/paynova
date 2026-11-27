@@ -16,7 +16,7 @@ from app.db import dispose_engine, get_sessionmaker
 from app.errors import install_error_handlers
 from app.logs import configure_logging, get_logger
 from app.ratelimit import RateLimiter, RateLimitMiddleware
-from app.routers import auth, bank, demo_store, gateway, health, psp, staff
+from app.routers import auth, bank, demo_store, gateway, health, psp, sms, staff
 from app.scheduler import Scheduler
 
 log = get_logger("paynova.http")
@@ -40,6 +40,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await broker.start()
     yield
     await scheduler.stop()
+    from app.notify.sms import drain
+
+    await drain(max_wait=5)
     await dispose_engine()
 
 
@@ -113,6 +116,7 @@ def create_app() -> FastAPI:
         gateway.checkout,
         gateway.console,
         demo_store.router,
+        sms.router,
     ):
         app.include_router(r)
     return app
