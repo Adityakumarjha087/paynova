@@ -15,7 +15,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/feedback";
 import { Input, Label } from "@/components/ui/input";
 import { ApiError, del, logout, post, psp } from "@/lib/api";
-import { initials, rupees } from "@/lib/format";
+import { rupees } from "@/lib/format";
+import { Avatar } from "@/components/ui/avatar";
 import { useLimits, useMe } from "@/lib/psp-hooks";
 import type { Dispute, LinkedAccount } from "@/lib/types";
 
@@ -79,7 +80,7 @@ export default function Profile() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-lg font-bold text-primary-foreground">{initials(m.full_name)}</span>
+        <Avatar name={m.full_name} seed={m.vpas.find((v) => v.is_primary)?.handle} size="xl" />
         <div>
           <h1 className="text-lg font-semibold">{m.full_name}</h1>
           <p className="text-sm text-muted-foreground">+91 {m.mobile}</p>
@@ -95,9 +96,9 @@ export default function Profile() {
         <CardHeader><CardTitle>UPI IDs</CardTitle></CardHeader>
         <CardContent className="space-y-2">
           {m.vpas.map((v) => (
-            <div key={v.id} className="flex items-center justify-between gap-2 text-sm">
-              <span className="font-mono">{v.handle} {v.is_primary && <StatusBadge status="active" />}{v.status !== "active" && <StatusBadge status={v.status} />}</span>
-              <span className="flex gap-1">
+            <div key={v.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm">
+              <span className="min-w-0 break-all font-mono">{v.handle} {v.is_primary && <StatusBadge status="active" />}{v.status !== "active" && <StatusBadge status={v.status} />}</span>
+              <span className="flex shrink-0 gap-1">
                 {!v.is_primary && <Button size="sm" variant="ghost" onClick={() => run(() => psp(`/vpas/${v.id}/primary`, post()), "Primary UPI ID updated")}>Make primary</Button>}
                 {!v.is_primary && <Button size="sm" variant="ghost" onClick={() => run(() => psp(`/vpas/${v.id}/status?active=${v.status !== "active"}`, post()), "Updated")}>{v.status === "active" ? "Disable" : "Enable"}</Button>}
               </span>

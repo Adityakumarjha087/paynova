@@ -6,7 +6,9 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { toast } from "sonner";
 import { BackHeader } from "@/components/app/app-shell";
+import { StaggerItem, StaggerList } from "@/components/motion/transitions";
 import { StatusBadge } from "@/components/status-badge";
+import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState, Skeleton } from "@/components/ui/feedback";
@@ -24,7 +26,7 @@ export default function TxnDetail({ params }: { params: Promise<{ id: string }> 
   const [reason, setReason] = useState("not_received");
   const [desc, setDesc] = useState("");
 
-  if (txn.isLoading) return <Skeleton className="h-64" />;
+  if (txn.isLoading) return <div className="space-y-4"><Skeleton className="h-72 rounded-3xl" /><Skeleton className="h-40" /></div>;
   if (txn.isError || !txn.data) return <ErrorState message="Transaction not found" />;
   const t = txn.data;
   const credit = t.direction === "credit";
@@ -46,14 +48,18 @@ export default function TxnDetail({ params }: { params: Promise<{ id: string }> 
       <BackHeader title="Transaction details">
         <Button variant="ghost" size="sm" onClick={() => window.print()} className="no-print"><Printer className="h-4 w-4" /> Receipt</Button>
       </BackHeader>
-      <Card className="p-5 text-center" id="receipt">
-        <p className="text-sm text-muted-foreground">{credit ? "Received from" : "Paid to"}</p>
-        <p className="text-lg font-semibold">{credit ? t.payer_name : t.payee_name}</p>
-        <p className="text-sm text-muted-foreground">{credit ? t.payer_vpa : t.payee_vpa}</p>
-        <p className="my-3 text-3xl font-bold">{rupees(t.amount_paise)}</p>
+      <Card className="relative overflow-hidden p-5 pt-8 text-center" id="receipt">
+        <div aria-hidden className="bg-hero absolute inset-x-0 top-0 h-16 opacity-90" />
+        <div className="relative flex flex-col items-center">
+          <Avatar name={credit ? t.payer_name : t.payee_name} seed={credit ? t.payer_vpa : t.payee_vpa} size="xl" className="ring-4" />
+          <p className="mt-2 text-sm text-muted-foreground">{credit ? "Received from" : "Paid to"}</p>
+          <p className="text-lg font-bold">{credit ? t.payer_name : t.payee_name}</p>
+          <p className="text-sm text-muted-foreground">{credit ? t.payer_vpa : t.payee_vpa}</p>
+        </div>
+        <p className={`my-3 text-4xl font-extrabold tracking-tight ${credit ? "text-success" : ""}`}>{credit ? "+" : ""}{rupees(t.amount_paise)}</p>
         <StatusBadge status={t.status} />
         {t.failure_reason && <p className="mt-2 text-sm text-destructive">{t.failure_code}: {t.failure_reason}</p>}
-        <dl className="mt-4 space-y-1.5 text-left text-sm">
+        <dl className="mt-5 space-y-2 border-t border-dashed border-border pt-4 text-left text-sm">
           {[
             ["UTR", t.utr],
             ["RRN", t.rrn],
@@ -70,22 +76,26 @@ export default function TxnDetail({ params }: { params: Promise<{ id: string }> 
         <p className="mt-4 text-[10px] text-muted-foreground">PayNova demo receipt — simulated transaction, no real money moved.</p>
       </Card>
       <Card className="p-5">
-        <h2 className="mb-3 font-semibold">Status timeline</h2>
-        <ol className="space-y-3" aria-label="Status timeline">
+        <h2 className="mb-4 font-bold">Status timeline</h2>
+        <StaggerList as="ol" className="relative space-y-4" aria-label="Status timeline">
           {t.events?.map((e, i) => {
             const bad = ["FAILED", "REVERSED"].includes(e.status);
             const Icon = bad ? XCircle : e.status === "SUCCESS" ? CheckCircle2 : Circle;
+            const last = i === (t.events?.length ?? 0) - 1;
             return (
-              <li key={i} className="flex gap-3">
-                <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${bad ? "text-destructive" : "text-success"}`} aria-hidden />
+              <StaggerItem as="li" key={i} className="relative flex gap-3">
+                {!last && <span aria-hidden className="absolute left-[11px] top-6 h-[calc(100%-4px)] w-0.5 rounded bg-gradient-to-b from-success/60 to-border" />}
+                <span className={`relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${bad ? "bg-destructive/15 text-destructive" : "bg-success/15 text-success"}`}>
+                  <Icon className="h-4 w-4" aria-hidden />
+                </span>
                 <div>
-                  <p className="text-sm font-medium">{e.status}</p>
+                  <p className="text-sm font-semibold">{e.status}</p>
                   <p className="text-xs text-muted-foreground">{e.detail} · {new Date(e.at).toLocaleTimeString("en-IN")}</p>
                 </div>
-              </li>
+              </StaggerItem>
             );
           })}
-        </ol>
+        </StaggerList>
       </Card>
       <div className="no-print space-y-3">
         {!credit && t.payee_vpa && (

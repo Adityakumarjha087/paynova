@@ -5,6 +5,8 @@ import { Search } from "lucide-react";
 import { useState } from "react";
 import { BackHeader } from "@/components/app/app-shell";
 import { TxnRow } from "@/components/app/txn-row";
+import { StaggerItem, StaggerList } from "@/components/motion/transitions";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/feedback";
 import { Input, Label, Select } from "@/components/ui/input";
@@ -35,7 +37,7 @@ export default function History() {
       <BackHeader title="Transaction history" />
       <div className="space-y-3">
         <div className="relative">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
+          <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground" aria-hidden />
           <Label htmlFor="search" className="sr-only">Search transactions</Label>
           <Input id="search" className="pl-9" placeholder="Search name, UPI ID, note or UTR" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
@@ -60,10 +62,14 @@ export default function History() {
             </Select>
           </div>
         </div>
-        {query.isLoading && <Skeleton className="h-40" />}
+        {query.isLoading && <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-14" />)}</div>}
         {query.isError && <ErrorState message="Could not load transactions" onRetry={() => query.refetch()} />}
         {query.isSuccess && items.length === 0 && <EmptyState title="No matching transactions" />}
-        <div className="divide-y divide-border">{items.map((t) => <TxnRow key={t.id} t={t} />)}</div>
+        {items.length > 0 && (
+          <Card className="px-2 py-1">
+            <StaggerList className="divide-y divide-border/70">{items.map((t) => <StaggerItem key={t.id}><TxnRow t={t} /></StaggerItem>)}</StaggerList>
+          </Card>
+        )}
         {query.hasNextPage && (
           <Button variant="outline" className="w-full" onClick={() => query.fetchNextPage()} disabled={query.isFetchingNextPage}>
             {query.isFetchingNextPage ? "Loading…" : "Load more"}

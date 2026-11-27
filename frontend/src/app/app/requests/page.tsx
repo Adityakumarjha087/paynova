@@ -6,7 +6,9 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AccountPicker } from "@/components/app/account-picker";
 import { BackHeader } from "@/components/app/app-shell";
-import { PaymentResult } from "@/components/app/payment-result";
+import { PaymentProcessing, PaymentResult } from "@/components/app/payment-result";
+import { StaggerItem, StaggerList } from "@/components/motion/transitions";
+import { Avatar } from "@/components/ui/avatar";
 import { PinPad } from "@/components/pin-pad";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
@@ -28,6 +30,8 @@ export default function Requests() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Txn | null>(null);
+  const [processing, setProcessing] = useState<Collect | null>(null);
+  const [revealed, setRevealed] = useState(false);
 
   useEffect(() => {
     const primary = me.data?.linked_accounts.find((l) => l.is_primary);
@@ -39,13 +43,17 @@ export default function Requests() {
   const approve = async (pin: string) => {
     if (!approving) return;
     setBusy(true);
+    const c = approving;
+    setProcessing(c);
+    setRevealed(false);
     try {
-      const t = await psp<Txn>(`/collect/${approving.id}/approve`, post({ linked_account_id: source, pin }));
+      const t = await psp<Txn>(`/collect/${c.id}/approve`, post({ linked_account_id: source, pin }));
       setResult(t);
       setApproving(null);
       setError(null);
       void refresh();
     } catch (err) {
+      setProcessing(null);
       setError(err instanceof ApiError ? err.message : "Could not approve");
     } finally {
       setBusy(false);
@@ -62,15 +70,26 @@ export default function Requests() {
     }
   };
 
-  if (result) return <PaymentResult txn={result} />;
+  if (result && revealed) return <PaymentResult txn={result} />;
+  if (processing)
+    return (
+      <PaymentProcessing
+        txn={result}
+        amountPaise={processing.amount_paise}
+        payeeName={processing.requester_name}
+        payerBank={me.data?.linked_accounts.find((l) => l.id === source)?.account.bank_name}
+        onFinished={() => setRevealed(true)}
+      />
+    );
   if (approving && me.data) {
     return (
       <div className="space-y-4">
         <BackHeader title="Approve request" />
-        <div className="text-center">
-          <p className="text-sm text-muted-foreground">{approving.requester_name} ({approving.requester_vpa})</p>
-          <p className="text-3xl font-bold">{rupees(approving.amount_paise)}</p>
-          {approving.note && <p className="text-sm">{approving.note}</p>}
+        <div className="flex flex-col items-center text-center">
+          <Avatar name={approving.requester_name} seed={approving.requester_vpa} size="lg" />
+          <p className="mt-2 text-sm text-muted-foreground"><span className="font-semibold text-foreground">{approving.requester_name}</span> ({approving.requester_vpa}) requested</p>
+          <p className="text-4xl font-extrabold tracking-tight">{rupees(approving.amount_paise)}</p>
+          {approving.note && <p className="mt-1 rounded-full bg-muted px-3 py-0.5 text-sm">{approving.note}</p>}
         </div>
         <AccountPicker me={me.data} value={source} onChange={setSource} />
         <PinPad title="Enter UPI PIN to approve" busy={busy} error={error} onSubmit={approve} onCancel={() => setApproving(null)} />
@@ -82,28 +101,30 @@ export default function Requests() {
   return (
     <div>
       <BackHeader title="Payment requests">
-        <Link href="/app/request" className="text-sm text-primary">New request</Link>
+        <Link href="/app/request" className="rounded-lg px-2 py-1 text-sm font-semibold text-primary hover:bg-primary/10">New request</Link>
       </BackHeader>
-      <div role="tablist" className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 text-sm">
+      <div role="tablist" className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1 text-sm">
         {(["incoming", "outgoing"] as const).map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} type="button" onClick={() => setTab(t)} className={cn("rounded-lg py-2 capitalize", tab === t ? "bg-card font-medium shadow-sm" : "text-muted-foreground")}>
+          <button key={t} role="tab" aria-selected={tab === t} type="button" onClick={() => setTab(t)} className={cn("rounded-xl py-2.5 capitalize transition", tab === t ? "bg-card font-semibold shadow-sm" : "text-muted-foreground")}>
             {t === "incoming" ? "To pay" : "Sent by me"}
           </button>
         ))}
       </div>
-      {collects.isLoading && <Skeleton className="h-24" />}
+      {collects.isLoading && <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-28" />)}</div>}
       {collects.isSuccess && list.length === 0 && <EmptyState title="No requests" />}
-      <div className="space-y-2">
+      <StaggerList key={tab} className="space-y-3">
         {list.map((c) => (
-          <Card key={c.id} className="p-4" data-testid="collect-card">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="font-medium">{tab === "incoming" ? c.requester_name : c.payer_name}</p>
+          <StaggerItem key={c.id}>
+          <Card className="p-4" data-testid="collect-card">
+            <div className="flex items-start justify-between gap-3">
+              <Avatar name={tab === "incoming" ? c.requester_name : c.payer_name} seed={tab === "incoming" ? c.requester_vpa : c.payer_vpa} />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{tab === "incoming" ? c.requester_name : c.payer_name}</p>
                 <p className="text-xs text-muted-foreground">{tab === "incoming" ? c.requester_vpa : c.payer_vpa} · {relative(c.created_at)}</p>
                 {c.note && <p className="mt-1 text-sm">{c.note}</p>}
               </div>
               <div className="text-right">
-                <p className="font-semibold">{rupees(c.amount_paise)}</p>
+                <p className="text-lg font-extrabold tracking-tight">{rupees(c.amount_paise)}</p>
                 <StatusBadge status={c.status} />
               </div>
             </div>
@@ -115,8 +136,9 @@ export default function Requests() {
             )}
             {c.status === "PENDING" && <p className="mt-2 text-xs text-muted-foreground">Expires {new Date(c.expires_at).toLocaleString("en-IN")}</p>}
           </Card>
+          </StaggerItem>
         ))}
-      </div>
+      </StaggerList>
     </div>
   );
 }
