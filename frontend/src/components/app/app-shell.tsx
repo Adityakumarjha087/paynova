@@ -72,7 +72,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="flex-1 px-4 pb-28 pt-4">{children}</main>
         {!bare && <SmsToaster />}
         {!bare && (
-          <nav aria-label="Primary" className="glass no-print sticky bottom-0 z-20 grid grid-cols-5 items-end border-t border-border/60 px-1 pb-[max(env(safe-area-inset-bottom),0.25rem)]">
+          <nav aria-label="Primary" className="no-print sticky bottom-0 bg-background/95 backdrop-blur-xl shadow-[0_-8px_24px_-16px_rgb(0_0_0/0.25)] z-20 grid grid-cols-5 items-end border-t border-border/60 px-1 pb-[max(env(safe-area-inset-bottom),0.25rem)]">
             {NAV.map(({ href, label, icon: Icon }) => {
               const active = href === "/app" ? pathname === "/app" : pathname.startsWith(href);
               if (href === "/app/scan") {
