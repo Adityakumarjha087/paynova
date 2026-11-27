@@ -58,7 +58,7 @@ export function StatCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</p>
-          <p className="mt-1.5 break-words text-xl font-bold tracking-tight tabular-nums xl:text-2xl">{value}</p>
+          <p className="mt-1.5 whitespace-nowrap text-xl font-bold tracking-tight tabular-nums 2xl:text-2xl">{value}</p>
           {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
         </div>
         {icon && (

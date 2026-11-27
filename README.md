@@ -402,7 +402,7 @@ The live demo above runs exactly this setup.
 
 ## Screenshots
 
-All captured with Playwright from the running stack (`frontend/scripts/screenshots.mjs`).
+All captured with Playwright from the **live demo** at [paynova-upi.vercel.app](https://paynova-upi.vercel.app) (`WEB_URL=https://paynova-upi.vercel.app node frontend/scripts/screenshots.mjs`).
 
 ![Landing page](docs/screenshots/landing.png)
 
