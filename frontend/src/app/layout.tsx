@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { Providers } from "@/components/providers";
 import "./globals.css";
+
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "PayNova — simulated UPI payments", template: "%s · PayNova" },
@@ -12,7 +15,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#0b6e62" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a1211" },
+    { media: "(prefers-color-scheme: dark)", color: "#071110" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -20,8 +23,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IN" suppressHydrationWarning>
-      <body className="min-h-screen antialiased">
+    <html lang="en-IN" suppressHydrationWarning className={jakarta.variable}>
+      <body className="min-h-screen font-sans antialiased">
         <Providers>{children}</Providers>
       </body>
     </html>

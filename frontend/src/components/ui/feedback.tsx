@@ -17,14 +17,14 @@ export function Badge({
   };
   return (
     <span
-      className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", tones[tone], className)}
+      className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize", tones[tone], className)}
       {...props}
     />
   );
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn("animate-pulse rounded-md bg-muted", className)} />;
+  return <div aria-hidden data-skeleton className={cn("shimmer rounded-xl", className)} />;
 }
 
 export function Spinner({ label = "Loading" }: { label?: string }) {
@@ -45,7 +45,7 @@ export function Progress({ value, label }: { value: number; label?: string }) {
       aria-valuemax={100}
       className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
     >
-      <div className="h-full bg-primary transition-all" style={{ width: `${value}%` }} />
+      <div className="h-full rounded-full bg-gradient-to-r from-primary to-brand-3 transition-all" style={{ width: `${value}%` }} />
     </div>
   );
 }
@@ -60,8 +60,8 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-10 text-center">
-      <Inbox className="h-8 w-8 text-muted-foreground" aria-hidden />
+    <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-card/50 p-10 text-center">
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary"><Inbox className="h-7 w-7" aria-hidden /></span>
       <p className="font-medium">{title}</p>
       {description && <p className="max-w-sm text-sm text-muted-foreground">{description}</p>}
       {action}
@@ -71,7 +71,7 @@ export function EmptyState({
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex flex-col items-center gap-2 rounded-lg border border-destructive/40 p-6 text-center">
+    <div role="alert" className="flex flex-col items-center gap-2 rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-center">
       <AlertTriangle className="h-6 w-6 text-destructive" aria-hidden />
       <p className="text-sm">{message}</p>
       {onRetry && (
