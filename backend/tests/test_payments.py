@@ -20,7 +20,9 @@ async def invariants() -> dict[str, int]:
 
 async def set_status(account_id: str, status: AccountStatus) -> None:
     async with get_sessionmaker()() as s:
-        await s.execute(update(Account).where(Account.id == uuid.UUID(account_id)).values(status=status))
+        await s.execute(
+            update(Account).where(Account.id == uuid.UUID(account_id)).values(status=status)
+        )
         await s.commit()
 
 
@@ -44,39 +46,82 @@ async def test_pay_vpa_success_moves_money_and_records_timeline(client: AsyncCli
     assert notes["unread"] == 1 and "Received" in notes["items"][0]["title"]
     assert (await client.post("/api/psp/notifications/read", headers=b.headers)).status_code == 200
     assert (await client.get("/api/psp/notifications", headers=b.headers)).json()["unread"] == 0
-    assert await invariants() == {"sum_of_all_lines": 0, "unbalanced_entries": 0,
-                                  "balance_drift_accounts": 0, "negative_customer_accounts": 0}
+    assert await invariants() == {
+        "sum_of_all_lines": 0,
+        "unbalanced_entries": 0,
+        "balance_drift_accounts": 0,
+        "negative_customer_accounts": 0,
+    }
 
 
 async def test_pay_by_mobile_and_by_account_ifsc(client: AsyncClient) -> None:
     a = await make_user(client, "Payer M", balance=10_000_00)
     b = await make_user(client, "Payee M", bank_code="KAVB", balance=0)
-    r = await client.post("/api/psp/payments", headers=a.headers, json={
-        "payee": {"type": "mobile", "mobile": b.mobile}, "amount": 10, "linked_account_id": a.linked_id, "pin": PIN})
+    r = await client.post(
+        "/api/psp/payments",
+        headers=a.headers,
+        json={
+            "payee": {"type": "mobile", "mobile": b.mobile},
+            "amount": 10,
+            "linked_account_id": a.linked_id,
+            "pin": PIN,
+        },
+    )
     assert r.json()["status"] == "SUCCESS" and r.json()["payee_vpa"] == b.vpa
-    r = await client.post("/api/psp/resolve", headers=a.headers, json={
-        "type": "account", "account_number": b.account.account_number, "ifsc": b.account.ifsc.lower()})
+    r = await client.post(
+        "/api/psp/resolve",
+        headers=a.headers,
+        json={
+            "type": "account",
+            "account_number": b.account.account_number,
+            "ifsc": b.account.ifsc.lower(),
+        },
+    )
     assert r.json()["name"] == "Payee M" and r.json()["masked_account"].startswith("XXXX")
-    r = await client.post("/api/psp/payments", headers=a.headers, json={
-        "payee": {"type": "account", "account_number": b.account.account_number, "ifsc": b.account.ifsc},
-        "amount": "5.25", "pin": PIN})  # no linked id -> primary account
+    r = await client.post(
+        "/api/psp/payments",
+        headers=a.headers,
+        json={
+            "payee": {
+                "type": "account",
+                "account_number": b.account.account_number,
+                "ifsc": b.account.ifsc,
+            },
+            "amount": "5.25",
+            "pin": PIN,
+        },
+    )  # no linked id -> primary account
     assert r.json()["status"] == "SUCCESS"
     assert await balance_of(b.account.id) == 1525
 
 
 async def test_unknown_payee_and_invalid_ifsc(client: AsyncClient) -> None:
     a = await make_user(client, "Payer U")
-    r = await client.post("/api/psp/resolve", headers=a.headers, json={"type": "vpa", "vpa": "ghost@paynova"})
+    r = await client.post(
+        "/api/psp/resolve", headers=a.headers, json={"type": "vpa", "vpa": "ghost@paynova"}
+    )
     assert r.status_code == 404 and r.json()["error"]["code"] == "ZH"
-    r = await client.post("/api/psp/resolve", headers=a.headers, json={"type": "vpa", "vpa": "not a vpa"})
+    r = await client.post(
+        "/api/psp/resolve", headers=a.headers, json={"type": "vpa", "vpa": "not a vpa"}
+    )
     assert r.status_code == 422
-    r = await client.post("/api/psp/resolve", headers=a.headers, json={"type": "account", "account_number": "123456789", "ifsc": "BAD"})
+    r = await client.post(
+        "/api/psp/resolve",
+        headers=a.headers,
+        json={"type": "account", "account_number": "123456789", "ifsc": "BAD"},
+    )
     assert r.status_code == 422
-    r = await client.post("/api/psp/resolve", headers=a.headers, json={"type": "account", "account_number": "123456789", "ifsc": "AURB0000999"})
+    r = await client.post(
+        "/api/psp/resolve",
+        headers=a.headers,
+        json={"type": "account", "account_number": "123456789", "ifsc": "AURB0000999"},
+    )
     assert r.json()["error"]["code"] == "ZH"
     r = await client.post("/api/psp/resolve", headers=a.headers, json={"type": "vpa"})
     assert r.status_code == 400
-    r = await client.post("/api/psp/resolve", headers=a.headers, json={"type": "mobile", "mobile": "9123456780"})
+    r = await client.post(
+        "/api/psp/resolve", headers=a.headers, json={"type": "mobile", "mobile": "9123456780"}
+    )
     assert r.json()["error"]["code"] == "ZH"
 
 
@@ -128,7 +173,11 @@ async def test_account_daily_limit_set_by_bank(client: AsyncClient) -> None:
     a = await make_user(client, "Bank Limited", balance=100_000_00)
     b = await make_user(client, "Bank Limited Payee", balance=0)
     async with get_sessionmaker()() as s:
-        await s.execute(update(Account).where(Account.id == uuid.UUID(a.account.id)).values(daily_limit_paise=500_00))
+        await s.execute(
+            update(Account)
+            .where(Account.id == uuid.UUID(a.account.id))
+            .values(daily_limit_paise=500_00)
+        )
         await s.commit()
     assert (await pay(client, a, b.vpa, "400")).json()["status"] == "SUCCESS"
     t = (await pay(client, a, b.vpa, "200")).json()
@@ -170,7 +219,9 @@ async def test_credit_failure_when_payee_disables_upi(client: AsyncClient) -> No
     a = await make_user(client, "UPI Payer", balance=10_000_00)
     b = await make_user(client, "UPI Off", balance=0)
     async with get_sessionmaker()() as s:
-        await s.execute(update(Account).where(Account.id == uuid.UUID(b.account.id)).values(upi_enabled=False))
+        await s.execute(
+            update(Account).where(Account.id == uuid.UUID(b.account.id)).values(upi_enabled=False)
+        )
         await s.commit()
     t = (await pay(client, a, b.vpa, "10")).json()
     assert t["status"] == "REVERSED"
@@ -183,7 +234,9 @@ async def test_frozen_or_upi_disabled_payer(client: AsyncClient) -> None:
     assert (await pay(client, a, b.vpa, "10")).json()["failure_code"] == "YE"
     await set_status(a.account.id, AccountStatus.active)
     async with get_sessionmaker()() as s:
-        await s.execute(update(Account).where(Account.id == uuid.UUID(a.account.id)).values(upi_enabled=False))
+        await s.execute(
+            update(Account).where(Account.id == uuid.UUID(a.account.id)).values(upi_enabled=False)
+        )
         await s.commit()
     assert (await pay(client, a, b.vpa, "10")).json()["failure_code"] == "XH"
 
@@ -199,11 +252,15 @@ async def test_wrong_pin_blocks_payment_without_txn(client: AsyncClient) -> None
 async def test_block_payee_and_self_payment(client: AsyncClient) -> None:
     a = await make_user(client, "Blocker", balance=10_000_00)
     b = await make_user(client, "Blocked", balance=0)
-    assert (await client.post("/api/psp/blocked", headers=a.headers, json={"vpa": b.vpa})).status_code == 201
+    assert (
+        await client.post("/api/psp/blocked", headers=a.headers, json={"vpa": b.vpa})
+    ).status_code == 201
     assert (await client.get("/api/psp/blocked", headers=a.headers)).json() == [b.vpa]
     r = await pay(client, a, b.vpa, "10")
     assert r.json()["error"]["code"] == "B1"
-    res = (await client.post("/api/psp/resolve", headers=a.headers, json={"type": "vpa", "vpa": b.vpa})).json()
+    res = (
+        await client.post("/api/psp/resolve", headers=a.headers, json={"type": "vpa", "vpa": b.vpa})
+    ).json()
     assert res["blocked"] is True
     assert (await client.delete(f"/api/psp/blocked/{b.vpa}", headers=a.headers)).status_code == 204
     assert (await pay(client, a, b.vpa, "10")).json()["status"] == "SUCCESS"
@@ -233,14 +290,35 @@ async def test_history_filters_detail_contacts_and_receipt(client: AsyncClient) 
     await pay(client, a, c.vpa, "999999", note="too much")
     h = a.headers
     assert (await client.get("/api/psp/transactions", headers=h)).json()["total"] == 3
-    assert (await client.get("/api/psp/transactions", params={"q": "coffee"}, headers=h)).json()["total"] == 1
-    assert (await client.get("/api/psp/transactions", params={"status": "failed"}, headers=h)).json()["total"] == 1
-    assert (await client.get("/api/psp/transactions", params={"direction": "credit"}, headers=h)).json()["total"] == 0
-    assert (await client.get("/api/psp/transactions", params={"category": "travel"}, headers=h)).json()["total"] == 1
-    assert (await client.get("/api/psp/transactions", params={"q": t1["utr"]}, headers=h)).json()["total"] == 1
-    assert (await client.get("/api/psp/transactions", params={"start": "2000-01-01T00:00:00Z", "end": "2001-01-01T00:00:00Z"}, headers=h)).json()["total"] == 0
+    assert (await client.get("/api/psp/transactions", params={"q": "coffee"}, headers=h)).json()[
+        "total"
+    ] == 1
+    assert (
+        await client.get("/api/psp/transactions", params={"status": "failed"}, headers=h)
+    ).json()["total"] == 1
+    assert (
+        await client.get("/api/psp/transactions", params={"direction": "credit"}, headers=h)
+    ).json()["total"] == 0
+    assert (
+        await client.get("/api/psp/transactions", params={"category": "travel"}, headers=h)
+    ).json()["total"] == 1
+    assert (await client.get("/api/psp/transactions", params={"q": t1["utr"]}, headers=h)).json()[
+        "total"
+    ] == 1
+    assert (
+        await client.get(
+            "/api/psp/transactions",
+            params={"start": "2000-01-01T00:00:00Z", "end": "2001-01-01T00:00:00Z"},
+            headers=h,
+        )
+    ).json()["total"] == 0
     d = (await client.get(f"/api/psp/transactions/{t1['id']}", headers=h)).json()
-    assert d["utr"] == t1["utr"] and d["category"] == "food" and len(d["events"]) == 4 and d["dispute"] is None
+    assert (
+        d["utr"] == t1["utr"]
+        and d["category"] == "food"
+        and len(d["events"]) == 4
+        and d["dispute"] is None
+    )
     contacts = (await client.get("/api/psp/contacts", headers=h)).json()
     assert {x["vpa"] for x in contacts} == {b.vpa, c.vpa}
 
@@ -248,11 +326,23 @@ async def test_history_filters_detail_contacts_and_receipt(client: AsyncClient) 
 async def test_risk_assessment_flags(client: AsyncClient) -> None:
     a = await make_user(client, "Risky Payer", balance=100_000_00)
     b = await make_user(client, "New Payee", balance=0)
-    r = (await client.post("/api/psp/resolve", params={"amount": "60000"}, headers=a.headers,
-                           json={"type": "vpa", "vpa": b.vpa})).json()
+    r = (
+        await client.post(
+            "/api/psp/resolve",
+            params={"amount": "60000"},
+            headers=a.headers,
+            json={"type": "vpa", "vpa": b.vpa},
+        )
+    ).json()
     assert r["risk"]["level"] == "high" and len(r["risk"]["reasons"]) == 3
-    r = (await client.post("/api/psp/resolve", params={"amount": "bogus"}, headers=a.headers,
-                           json={"type": "vpa", "vpa": b.vpa})).json()
+    r = (
+        await client.post(
+            "/api/psp/resolve",
+            params={"amount": "bogus"},
+            headers=a.headers,
+            json={"type": "vpa", "vpa": b.vpa},
+        )
+    ).json()
     assert r["risk"]["score"] == 40
 
 
@@ -275,5 +365,9 @@ async def test_pay_requires_link(client: AsyncClient, mode: str) -> None:
     b = await make_user(client, "Receiver")
     tokens = await login_psp(client, random_mobile())
     h = {"Authorization": f"Bearer {tokens['access_token']}"}
-    r = await client.post("/api/psp/payments", headers=h, json={"payee": {"type": "vpa", "vpa": b.vpa}, "amount": 1, "pin": PIN})
+    r = await client.post(
+        "/api/psp/payments",
+        headers=h,
+        json={"payee": {"type": "vpa", "vpa": b.vpa}, "amount": 1, "pin": PIN},
+    )
     assert r.status_code == 400 and "Link a bank" in r.json()["error"]["message"]

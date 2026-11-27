@@ -66,8 +66,18 @@ async def clean_db(migrated_db: None) -> AsyncIterator[None]:
     await _truncate()
     async with get_sessionmaker()() as s:
         await ensure_platform(s)
-        for code, name in (("AURB", "Aurora Bank"), ("MERB", "Meridian Bank"), ("KAVB", "Kaveri Co-operative Bank")):
-            b = Bank(code=code, name=name, short_name=name.split()[0], ifsc_prefix=code, theme=code.lower())
+        for code, name in (
+            ("AURB", "Aurora Bank"),
+            ("MERB", "Meridian Bank"),
+            ("KAVB", "Kaveri Co-operative Bank"),
+        ):
+            b = Bank(
+                code=code,
+                name=name,
+                short_name=name.split()[0],
+                ifsc_prefix=code,
+                theme=code.lower(),
+            )
             s.add(b)
             await s.flush()
             await create_system_accounts(s, b, [SETTLEMENT, CASH])
@@ -118,7 +128,10 @@ class BankAcct:
 
 
 async def make_bank_account(
-    mobile: str, name: str, bank_code: str = "AURB", balance: int = 100_000_00,
+    mobile: str,
+    name: str,
+    bank_code: str = "AURB",
+    balance: int = 100_000_00,
     account_type: AccountType = AccountType.savings,
 ) -> BankAcct:
     async with get_sessionmaker()() as s:
@@ -127,21 +140,36 @@ async def make_bank_account(
         bank = await s.scalar(select(Bank).where(Bank.code == bank_code))
         assert bank is not None
         ref = f"{bank_code}{secrets.randbelow(900000) + 100000}"
-        cust = BankCustomer(bank_id=bank.id, customer_ref=ref, full_name=name, mobile=mobile,
-                            password_hash=hash_secret(PASSWORD))
+        cust = BankCustomer(
+            bank_id=bank.id,
+            customer_ref=ref,
+            full_name=name,
+            mobile=mobile,
+            password_hash=hash_secret(PASSWORD),
+        )
         s.add(cust)
         await s.flush()
         await s.refresh(cust)
         acct = await open_account(s, bank, cust, account_type)
-        card = DebitCard(account_id=acct.id, last6=f"{secrets.randbelow(10**6):06d}", expiry="12/30")
+        card = DebitCard(
+            account_id=acct.id, last6=f"{secrets.randbelow(10**6):06d}", expiry="12/30"
+        )
         s.add(card)
         await s.flush()
         await s.refresh(acct)
         if balance:
             await deposit(s, acct, balance, "Opening balance")
         await s.commit()
-        return BankAcct(str(acct.id), acct.account_number, acct.ifsc, ref, str(cust.id), card.last6,
-                        card.expiry, bank_code)
+        return BankAcct(
+            str(acct.id),
+            acct.account_number,
+            acct.ifsc,
+            ref,
+            str(cust.id),
+            card.last6,
+            card.expiry,
+            bank_code,
+        )
 
 
 @dataclass
@@ -167,16 +195,26 @@ async def login_psp(client: AsyncClient, mobile: str, device: str | None = None)
     r = await client.post("/api/psp/auth/otp", json={"mobile": mobile})
     assert r.status_code == 200, r.text
     ch = r.json()
-    r = await client.post("/api/psp/auth/verify", json={
-        "mobile": mobile, "challenge_id": ch["challenge_id"], "otp": ch["dev_otp"],
-        "device_id": device or f"device-{mobile}-abc"})
+    r = await client.post(
+        "/api/psp/auth/verify",
+        json={
+            "mobile": mobile,
+            "challenge_id": ch["challenge_id"],
+            "otp": ch["dev_otp"],
+            "device_id": device or f"device-{mobile}-abc",
+        },
+    )
     assert r.status_code == 200, r.text
     return r.json()
 
 
 async def make_user(
-    client: AsyncClient, name: str = "Test User", handle: str | None = None, bank_code: str = "AURB",
-    balance: int = 100_000_00, settle_device: bool = True,
+    client: AsyncClient,
+    name: str = "Test User",
+    handle: str | None = None,
+    bank_code: str = "AURB",
+    balance: int = 100_000_00,
+    settle_device: bool = True,
 ) -> User:
     mobile = random_mobile()
     handle = handle or f"u{uuid.uuid4().hex[:8]}"
@@ -189,9 +227,17 @@ async def make_user(
     assert r.status_code == 201, r.text
     linked_id = r.json()["id"]
     ch = (await client.post(f"/api/psp/linked-accounts/{linked_id}/pin/otp", headers=h)).json()
-    r = await client.post(f"/api/psp/linked-accounts/{linked_id}/pin", headers=h, json={
-        "challenge_id": ch["challenge_id"], "otp": ch["dev_otp"], "card_last6": acct.card_last6,
-        "expiry": acct.card_expiry, "pin": PIN})
+    r = await client.post(
+        f"/api/psp/linked-accounts/{linked_id}/pin",
+        headers=h,
+        json={
+            "challenge_id": ch["challenge_id"],
+            "otp": ch["dev_otp"],
+            "card_last6": acct.card_last6,
+            "expiry": acct.card_expiry,
+            "pin": PIN,
+        },
+    )
     assert r.status_code == 200, r.text
     if settle_device:
         await age_device(mobile)
@@ -201,19 +247,39 @@ async def make_user(
 async def age_device(mobile: str, hours: int = 48) -> None:
     """Move the device binding into the past so the new-device cooling limit does not apply."""
     async with get_sessionmaker()() as s:
-        await s.execute(text("UPDATE psp_users SET device_bound_at = now() - make_interval(hours => :h) WHERE mobile = :m"),
-                        {"h": hours, "m": mobile})
+        await s.execute(
+            text(
+                "UPDATE psp_users SET device_bound_at = now() - make_interval(hours => :h) WHERE mobile = :m"
+            ),
+            {"h": hours, "m": mobile},
+        )
         await s.commit()
 
 
-async def pay(client: AsyncClient, payer: User, payee_vpa: str, amount: str = "100.00", *,
-              key: str | None = None, pin: str = PIN, note: str | None = "Lunch") -> Any:
+async def pay(
+    client: AsyncClient,
+    payer: User,
+    payee_vpa: str,
+    amount: str = "100.00",
+    *,
+    key: str | None = None,
+    pin: str = PIN,
+    note: str | None = "Lunch",
+) -> Any:
     headers = dict(payer.headers)
     if key:
         headers["Idempotency-Key"] = key
-    return await client.post("/api/psp/payments", headers=headers, json={
-        "payee": {"type": "vpa", "vpa": payee_vpa}, "amount": amount, "note": note,
-        "linked_account_id": payer.linked_id, "pin": pin})
+    return await client.post(
+        "/api/psp/payments",
+        headers=headers,
+        json={
+            "payee": {"type": "vpa", "vpa": payee_vpa},
+            "amount": amount,
+            "note": note,
+            "linked_account_id": payer.linked_id,
+            "pin": pin,
+        },
+    )
 
 
 async def balance_of(account_id: str) -> int:
@@ -223,7 +289,9 @@ async def balance_of(account_id: str) -> int:
         return acct.balance_paise
 
 
-async def make_staff(role: Role = Role.bank_staff, bank_code: str | None = "AURB") -> tuple[str, str]:
+async def make_staff(
+    role: Role = Role.bank_staff, bank_code: str | None = "AURB"
+) -> tuple[str, str]:
     email = f"staff-{uuid.uuid4().hex[:6]}@paynova.demo"
     async with get_sessionmaker()() as s:
         from sqlalchemy import select
@@ -231,13 +299,22 @@ async def make_staff(role: Role = Role.bank_staff, bank_code: str | None = "AURB
         bank_id = None
         if bank_code:
             bank_id = await s.scalar(select(Bank.id).where(Bank.code == bank_code))
-        s.add(StaffUser(email=email, full_name="Staff", password_hash=hash_secret("Staff@1234"),
-                        role=role, bank_id=bank_id))
+        s.add(
+            StaffUser(
+                email=email,
+                full_name="Staff",
+                password_hash=hash_secret("Staff@1234"),
+                role=role,
+                bank_id=bank_id,
+            )
+        )
         await s.commit()
     return email, "Staff@1234"
 
 
-async def staff_headers(client: AsyncClient, role: Role = Role.bank_staff, bank_code: str | None = "AURB") -> dict[str, str]:
+async def staff_headers(
+    client: AsyncClient, role: Role = Role.bank_staff, bank_code: str | None = "AURB"
+) -> dict[str, str]:
     email, pw = await make_staff(role, bank_code)
     r = await client.post("/api/staff/auth/login", json={"email": email, "password": pw})
     assert r.status_code == 200, r.text
@@ -246,9 +323,15 @@ async def staff_headers(client: AsyncClient, role: Role = Role.bank_staff, bank_
 
 async def bank_login(client: AsyncClient, acct: BankAcct) -> dict[str, str]:
     code = acct.bank_code
-    r = await client.post(f"/api/bank/{code}/auth/login", json={"customer_id": acct.customer_ref, "password": PASSWORD})
+    r = await client.post(
+        f"/api/bank/{code}/auth/login",
+        json={"customer_id": acct.customer_ref, "password": PASSWORD},
+    )
     assert r.status_code == 200, r.text
     ch = r.json()
-    r = await client.post(f"/api/bank/{code}/auth/verify", json={"challenge_id": ch["challenge_id"], "otp": ch["dev_otp"]})
+    r = await client.post(
+        f"/api/bank/{code}/auth/verify",
+        json={"challenge_id": ch["challenge_id"], "otp": ch["dev_otp"]},
+    )
     assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['access_token']}"}

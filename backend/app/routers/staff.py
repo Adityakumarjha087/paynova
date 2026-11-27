@@ -196,19 +196,6 @@ async def customer(customer_id: uuid.UUID, session: SessionDep, staff: StaffDep)
     }
 
 
-@router.post("/accounts/{account_id}/{action}")
-async def account_action(
-    account_id: uuid.UUID, action: str, session: SessionDep, staff: StaffDep, request: Request
-) -> dict[str, Any]:
-    a = await _scoped_account(session, staff, account_id)
-    if action not in {"freeze", "unfreeze"}:
-        raise NotFound("Unknown action")
-    a.status = AccountStatus.frozen if action == "freeze" else AccountStatus.active
-    audit(session, "staff", staff.id, f"account.{action}", a.account_number, ip=client_ip(request))
-    await session.commit()
-    return {**S.account_json(a, full=True), "balance_paise": a.balance_paise}
-
-
 @router.post(
     "/accounts/{account_id}/deposit",
     status_code=201,
@@ -236,6 +223,19 @@ async def deposit(
     )
     await session.commit()
     return S.txn_json(txn)
+
+
+@router.post("/accounts/{account_id}/{action}")
+async def account_action(
+    account_id: uuid.UUID, action: str, session: SessionDep, staff: StaffDep, request: Request
+) -> dict[str, Any]:
+    a = await _scoped_account(session, staff, account_id)
+    if action not in {"freeze", "unfreeze"}:
+        raise NotFound("Unknown action")
+    a.status = AccountStatus.frozen if action == "freeze" else AccountStatus.active
+    audit(session, "staff", staff.id, f"account.{action}", a.account_number, ip=client_ip(request))
+    await session.commit()
+    return {**S.account_json(a, full=True), "balance_paise": a.balance_paise}
 
 
 @router.get("/transactions", summary="Switch transactions touching this bank")

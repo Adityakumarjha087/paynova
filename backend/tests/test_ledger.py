@@ -9,7 +9,14 @@ from sqlalchemy.exc import DBAPIError
 from app.bank.service import CASH, system_account
 from app.db import get_sessionmaker
 from app.errors import PaymentError
-from app.ledger.service import Leg, UnbalancedEntry, check_invariants, ledger_balance, post, transfer_legs
+from app.ledger.service import (
+    Leg,
+    UnbalancedEntry,
+    check_invariants,
+    ledger_balance,
+    post,
+    transfer_legs,
+)
 from app.models import Account, AccountStatus, Bank, JournalEntry
 
 from .conftest import balance_of, make_bank_account
@@ -28,14 +35,20 @@ async def test_balanced_posting_updates_cached_balance_and_journal() -> None:
     cash = await _cash()
     async with get_sessionmaker()() as s:
         await post(s, [Leg(cash, -5000), Leg(uuid.UUID(a.id), 5000)], kind="test", narration="fund")
-        await post(s, transfer_legs(uuid.UUID(a.id), uuid.UUID(b.id), 1500), kind="test", narration="xfer")
+        await post(
+            s, transfer_legs(uuid.UUID(a.id), uuid.UUID(b.id), 1500), kind="test", narration="xfer"
+        )
         await s.commit()
         assert await ledger_balance(s, uuid.UUID(a.id)) == 3500
         assert await ledger_balance(s, uuid.UUID(b.id)) == 1500
         inv = await check_invariants(s)
     assert await balance_of(a.id) == 3500
-    assert inv == {"sum_of_all_lines": 0, "unbalanced_entries": 0, "balance_drift_accounts": 0,
-                   "negative_customer_accounts": 0}
+    assert inv == {
+        "sum_of_all_lines": 0,
+        "unbalanced_entries": 0,
+        "balance_drift_accounts": 0,
+        "negative_customer_accounts": 0,
+    }
 
 
 @pytest.mark.parametrize(
@@ -62,7 +75,9 @@ async def test_overdraft_rejected_with_u30() -> None:
     b = await make_bank_account("9000000004", "B", balance=0)
     async with get_sessionmaker()() as s:
         with pytest.raises(PaymentError) as e:
-            await post(s, transfer_legs(uuid.UUID(a.id), uuid.UUID(b.id), 1001), kind="t", narration="t")
+            await post(
+                s, transfer_legs(uuid.UUID(a.id), uuid.UUID(b.id), 1001), kind="t", narration="t"
+            )
         assert e.value.code == "U30"
 
 
@@ -75,7 +90,9 @@ async def test_frozen_account_cannot_be_debited() -> None:
         acct.status = AccountStatus.frozen
         await s.commit()
         with pytest.raises(PaymentError) as e:
-            await post(s, transfer_legs(uuid.UUID(a.id), uuid.UUID(b.id), 10), kind="t", narration="t")
+            await post(
+                s, transfer_legs(uuid.UUID(a.id), uuid.UUID(b.id), 10), kind="t", narration="t"
+            )
         assert e.value.code == "YE"
 
 
@@ -93,8 +110,13 @@ async def test_database_trigger_rejects_unbalanced_commit() -> None:
         entry = JournalEntry(kind="rogue", narration="bypass")
         s.add(entry)
         await s.flush()
-        await s.execute(text("INSERT INTO journal_lines (id, entry_id, account_id, amount_paise, balance_after_paise, created_at) "
-                             "VALUES (gen_random_uuid(), :e, :a, 500, 1500, now())"), {"e": entry.id, "a": uuid.UUID(a.id)})
+        await s.execute(
+            text(
+                "INSERT INTO journal_lines (id, entry_id, account_id, amount_paise, balance_after_paise, created_at) "
+                "VALUES (gen_random_uuid(), :e, :a, 500, 1500, now())"
+            ),
+            {"e": entry.id, "a": uuid.UUID(a.id)},
+        )
         with pytest.raises(DBAPIError, match="does not balance"):
             await s.commit()
 
@@ -111,5 +133,7 @@ async def test_check_constraint_blocks_negative_customer_balance() -> None:
     a = await make_bank_account("9000000010", "A", balance=0)
     async with get_sessionmaker()() as s:
         with pytest.raises(DBAPIError, match="ck_accounts_no_overdraft"):
-            await s.execute(text("UPDATE accounts SET balance_paise = -1 WHERE id = :i"), {"i": uuid.UUID(a.id)})
+            await s.execute(
+                text("UPDATE accounts SET balance_paise = -1 WHERE id = :i"), {"i": uuid.UUID(a.id)}
+            )
             await s.commit()

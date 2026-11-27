@@ -229,13 +229,14 @@ async def create_order(
         user_id=user_id,
     )
     session.add(order)
+    merchant_id = merchant.id  # rollback expires ORM state; keep plain values
     try:
         await session.commit()
     except IntegrityError:
         await session.rollback()
         existing = await session.scalar(
             select(GatewayOrder).where(
-                GatewayOrder.merchant_user_id == merchant.id,
+                GatewayOrder.merchant_user_id == merchant_id,
                 GatewayOrder.idempotency_key == idempotency_key,
             )
         )
