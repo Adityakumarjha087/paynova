@@ -62,6 +62,9 @@ export function useRealtime() {
           toast.info("New payment request");
           refresh();
         });
+        es.addEventListener("sms", () => {
+          void qc.invalidateQueries({ queryKey: ["sms"] });
+        });
         es.onerror = () => {
           es?.close();
           if (!closed) retry = setTimeout(connect, 10_000);
