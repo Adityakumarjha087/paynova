@@ -93,6 +93,16 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None
     openai_base_url: str = "https://api.openai.com/v1"
 
+    # SMS. "demo" (default) stores every message in the in-app SMS inbox and sends nothing.
+    # "twilio" also sends real SMS, but only when all three TWILIO_* values are set.
+    sms_provider: Literal["demo", "twilio"] = "demo"
+    twilio_account_sid: str | None = None
+    twilio_auth_token: str | None = None
+    twilio_from_number: str | None = None
+    twilio_base_url: str = "https://api.twilio.com/2010-04-01"
+    sms_country_code: str = "+91"
+    sms_timeout_seconds: float = 5.0
+
     @field_validator("database_url", mode="after")
     @classmethod
     def _async_driver(cls, v: str) -> str:
@@ -109,6 +119,16 @@ class Settings(BaseSettings):
             if v.strip().startswith("["):
                 return json.loads(v)
             return [o.strip() for o in v.split(",") if o.strip()]
+        return v
+
+    @field_validator("sms_country_code", mode="after")
+    @classmethod
+    def _country_code(cls, v: str) -> str:
+        v = v.strip()
+        if not v.startswith("+"):
+            v = "+" + v
+        if not v[1:].isdigit() or not 1 <= len(v) - 1 <= 4:
+            raise ValueError("SMS_COUNTRY_CODE must look like +91")
         return v
 
     @model_validator(mode="after")
@@ -132,6 +152,10 @@ class Settings(BaseSettings):
             and self.razorpay_key_id
             and self.razorpay_key_secret
         )
+
+    @property
+    def twilio_configured(self) -> bool:
+        return bool(self.twilio_account_sid and self.twilio_auth_token and self.twilio_from_number)
 
     @property
     def sync_database_url(self) -> str:

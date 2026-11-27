@@ -5,6 +5,7 @@ Module boundaries (one database, separate ownership):
 - ledger: JournalEntry, JournalLine (+ Account.balance_paise maintained only by the ledger)
 - switch: Vpa, Transaction, TxnEvent, IdempotencyKey, CollectRequest, Mandate, Dispute
 - psp-app: PspUser, LinkedAccount, Otp, Notification, BlockedPayee
+- notify: SmsMessage (every SMS the platform sends, demo inbox or real provider)
 - platform: StaffUser, RefreshToken, AuditLog, GatewayOrder
 """
 
@@ -25,6 +26,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -277,6 +279,25 @@ class Notification(Base):
     link: Mapped[str | None] = mapped_column(String(200))
     read: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = _ts(index=True)
+
+
+class SmsMessage(Base):
+    """One outgoing SMS. With the demo provider this table *is* the delivery channel (the in-app
+    SMS inbox); with a real provider it is a copy of what was sent and its outcome."""
+
+    __tablename__ = "sms_messages"
+    __table_args__ = (Index("ix_sms_messages_to_mobile_created", "to_mobile", "created_at"),)
+    id: Mapped[uuid.UUID] = _uuid()
+    to_mobile: Mapped[str] = mapped_column(String(10))
+    sender: Mapped[str] = mapped_column(String(20))  # header, e.g. PAYNVA / AURB-ALERT
+    body: Mapped[str] = mapped_column(Text)
+    # otp / debit / credit / reversal / refund / collect / gateway
+    kind: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20))  # delivered (demo) / sent / failed
+    provider: Mapped[str] = mapped_column(String(20))  # demo / twilio
+    provider_ref: Mapped[str | None] = mapped_column(String(64))
+    error: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = _ts()
 
 
 class BlockedPayee(Base):
@@ -567,6 +588,7 @@ class GatewayPayment(Base):
     bank_code: Mapped[str | None] = mapped_column(String(8))
     simulate: Mapped[str | None] = mapped_column(String(10))
     otp_hash: Mapped[str | None] = mapped_column(String(255))
+    contact_mobile: Mapped[str | None] = mapped_column(String(10))  # optional, for SMS
     collect_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     txn_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("transactions.id"))
     error_code: Mapped[str | None] = mapped_column(String(40))
