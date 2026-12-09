@@ -24,10 +24,6 @@ export default function LoginPage() {
           router.replace(new_user ? "/app/onboarding" : "/app");
         }}
       />
-      <div className="rounded-2xl border border-dashed border-border bg-card/60 p-3 text-xs text-muted-foreground">
-        Demo users: <span className="font-mono">9876500001</span> (Riya, has money and history) or{" "}
-        <span className="font-mono">9876500020</span> (Neha, bank accounts but no PayNova profile yet). OTP is always 123456.
-      </div>
     </div>
   );
 }

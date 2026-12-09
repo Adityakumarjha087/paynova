@@ -112,8 +112,7 @@ export function MerchantConsole() {
               </span>
               <h1 className="text-lg font-semibold">This account is not a merchant</h1>
               <p className="text-sm text-muted-foreground">
-                The merchant console is for PayNova business accounts. Sign in with a merchant number (the Demo Store uses
-                6000000002).
+                The merchant console is for PayNova business accounts. Sign in with a merchant number.
               </p>
               <Button variant="outline" onClick={signOut}>Sign in with another number</Button>
             </CardContent>

@@ -65,7 +65,7 @@ function PhoneInner() {
           <form onSubmit={submit} className="flex max-w-md items-end gap-2">
             <div className="flex-1 space-y-1.5">
               <Label htmlFor="phone-mobile">Mobile number</Label>
-              <Input id="phone-mobile" inputMode="numeric" maxLength={10} value={mobile} onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))} placeholder="9876500001" />
+              <Input id="phone-mobile" inputMode="numeric" maxLength={10} value={mobile} onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))} placeholder="10-digit mobile" />
             </div>
             <Button type="submit" disabled={!MOBILE_RE.test(mobile)}>Open inbox</Button>
           </form>
@@ -75,7 +75,7 @@ function PhoneInner() {
               {scope === "own" ? (
                 <p><span className="font-semibold text-foreground">Your inbox.</span> You are signed in to the PayNova app as this number, so every message is shown: OTPs, debit/credit alerts, requests and receipts.</p>
               ) : (
-                <p><span className="font-semibold text-foreground">Demo OTPs only.</span> Without signing in, the demo phone shows only one-time passwords (which are the fixed demo code 123456). Bank alerts are private — sign in to the <Link className="text-primary underline" href="/app">PayNova app</Link> as this number to see them.</p>
+                <p><span className="font-semibold text-foreground">Demo OTPs only.</span> Without signing in, the demo phone shows only one-time passwords. Bank alerts are private — sign in to the <Link className="text-primary underline" href="/app">PayNova app</Link> as this number to see them.</p>
               )}
               <p>Messages are simulated by default. With Twilio keys configured the same texts are also sent as real SMS.</p>
             </div>

@@ -111,11 +111,6 @@ export function StaffLogin({ title = "Staff console sign in" }: { title?: string
           <Button type="submit" size="lg" disabled={busy}>
             {busy ? "Signing in…" : "Sign in"}
           </Button>
-          <div className="rounded-xl border border-dashed border-border bg-muted/50 p-3 text-xs text-muted-foreground">
-            <p className="font-semibold text-foreground/80">Demo credentials</p>
-            <p className="mt-1 break-all font-mono">staff.aurora@paynova.demo / Staff@1234</p>
-            <p className="break-all font-mono">ops@paynova.demo / Admin@1234</p>
-          </div>
         </form>
       </div>
     </Card>

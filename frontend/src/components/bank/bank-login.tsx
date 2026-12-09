@@ -147,7 +147,7 @@ export function BankLogin({
         {!challenge ? (
           <FadeIn key="creds">
             <h1 className="text-2xl font-bold tracking-tight">Sign in to {bankName} net-banking</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Simulated bank — use the demo credentials. No real money.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Simulated bank — no real money.</p>
             <form onSubmit={start} className="mt-6 flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="bank-customer-id">Customer ID</Label>
@@ -156,7 +156,6 @@ export function BankLogin({
                   autoComplete="username"
                   value={customerId}
                   onChange={(e) => setCustomerId(e.target.value)}
-                  placeholder={`${code}100001`}
                   className="font-mono tracking-wide"
                   required
                 />
@@ -181,9 +180,6 @@ export function BankLogin({
                 <Lock className="h-4 w-4" aria-hidden />
                 {busy ? "Checking…" : "Continue"}
               </Button>
-              <p className="rounded-xl border border-dashed border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-                Demo: <span className="font-mono text-foreground">{code}100001</span> / <span className="font-mono text-foreground">Demo@1234</span>
-              </p>
             </form>
           </FadeIn>
         ) : (

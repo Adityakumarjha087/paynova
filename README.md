@@ -25,7 +25,7 @@ PayNova models the whole UPI ecosystem as one deployable service:
 - [Architecture](#architecture)
 - [Tech stack](#tech-stack)
 - [Running locally](#running-locally)
-- [Demo credentials](#demo-credentials)
+- [Demo account](#demo-account)
 - [Environment variables](#environment-variables)
 - [API](#api)
 - [Testing](#testing)
@@ -41,7 +41,7 @@ PayNova models the whole UPI ecosystem as one deployable service:
 | **App** | [paynova-upi.vercel.app](https://paynova-upi.vercel.app) |
 | **API docs** | [paynova-api.onrender.com/docs](https://paynova-api.onrender.com/docs) |
 | **Health** | [paynova-api.onrender.com/health](https://paynova-api.onrender.com/health) |
-| **Demo login** | PayNova app: mobile `9876500001`, OTP `123456`, UPI PIN `1234` · Bank portal: `AURB100001` / `Demo@1234` · Ops: `ops@paynova.demo` / `Admin@1234` |
+| **Demo login** | See [Demo account](#demo-account) |
 
 > Free tier: the API sleeps after 15 minutes idle, so the first request takes about a minute. Open the health link first. All money is simulated.
 
@@ -212,7 +212,9 @@ uv run uvicorn app.main:app --port 21101 --reload
 cd ../frontend && npm ci && NEXT_PUBLIC_API_URL=http://localhost:21101 npm run dev
 ```
 
-## Demo credentials
+## Demo account
+
+The sign-in pages do not display any demo logins; use the seeded accounts below (all money is simulated). The staff, ops and net-banking logins were re-checked against the live API.
 
 | Where | Login | Notes |
 |---|---|---|

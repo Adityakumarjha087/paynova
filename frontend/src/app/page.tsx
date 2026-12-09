@@ -19,15 +19,15 @@ import { DemoBanner, Logo } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 const entries = [
-  { href: "/app", icon: Smartphone, tone: "from-teal-500 to-emerald-600", title: "PayNova app", body: "Mobile-first UPI app: onboard with OTP, link bank accounts, pay, collect, scan QR.", login: "Mobile 9876500001 · OTP 123456 · UPI PIN 1234" },
-  { href: "/phone", icon: MessageSquareText, tone: "from-emerald-400 to-teal-600", title: "Demo phone (SMS)", body: "A simulated handset that receives every OTP, debit/credit alert and checkout receipt.", login: "Enter any demo mobile, e.g. 9876500001" },
-  { href: "/bank/AURB", icon: Building2, tone: "from-indigo-500 to-violet-600", title: "Aurora Bank net-banking", body: "Simulated bank portal: statements with UPI UTRs, NEFT/IMPS, cards, UPI controls.", login: "Customer ID AURB100001 · Demo@1234 · OTP 123456" },
-  { href: "/bank/MERB", icon: Building2, tone: "from-slate-700 to-blue-900", title: "Meridian Bank", body: "A second fictional bank with its own theme and customers.", login: "MERB100001 · Demo@1234" },
-  { href: "/bank/KAVB", icon: Building2, tone: "from-green-600 to-orange-500", title: "Kaveri Co-operative Bank", body: "Third bank, for cross-bank transfers and settlement positions.", login: "KAVB100001 · Demo@1234" },
+  { href: "/app", icon: Smartphone, tone: "from-teal-500 to-emerald-600", title: "PayNova app", body: "Mobile-first UPI app: onboard with OTP, link bank accounts, pay, collect, scan QR." },
+  { href: "/phone", icon: MessageSquareText, tone: "from-emerald-400 to-teal-600", title: "Demo phone (SMS)", body: "A simulated handset that receives every OTP, debit/credit alert and checkout receipt." },
+  { href: "/bank/AURB", icon: Building2, tone: "from-indigo-500 to-violet-600", title: "Aurora Bank net-banking", body: "Simulated bank portal: statements with UPI UTRs, NEFT/IMPS, cards, UPI controls." },
+  { href: "/bank/MERB", icon: Building2, tone: "from-slate-700 to-blue-900", title: "Meridian Bank", body: "A second fictional bank with its own theme and customers." },
+  { href: "/bank/KAVB", icon: Building2, tone: "from-green-600 to-orange-500", title: "Kaveri Co-operative Bank", body: "Third bank, for cross-bank transfers and settlement positions." },
   { href: "/store", icon: ShoppingBag, tone: "from-amber-400 to-orange-500", title: "Demo Store", body: "A sample shop that integrates PayNova Checkout end to end.", login: "Use success@paynova or card 4111 1111 1111 1111" },
-  { href: "/merchant", icon: Store, tone: "from-pink-500 to-rose-600", title: "Merchant console", body: "Orders, payments, refunds, settlements, API keys and webhook logs.", login: "Merchant mobile 6000000002 · OTP 123456" },
-  { href: "/staff", icon: ShieldCheck, tone: "from-sky-500 to-blue-600", title: "Bank staff console", body: "Customers, freeze/unfreeze, deposits, switch transactions, dispute queue.", login: "staff.aurora@paynova.demo · Staff@1234" },
-  { href: "/ops", icon: LayoutDashboard, tone: "from-fuchsia-500 to-purple-600", title: "Platform ops", body: "Volume, success rate, failure reasons, p95 latency, ledger health.", login: "ops@paynova.demo · Admin@1234" },
+  { href: "/merchant", icon: Store, tone: "from-pink-500 to-rose-600", title: "Merchant console", body: "Orders, payments, refunds, settlements, API keys and webhook logs." },
+  { href: "/staff", icon: ShieldCheck, tone: "from-sky-500 to-blue-600", title: "Bank staff console", body: "Customers, freeze/unfreeze, deposits, switch transactions, dispute queue." },
+  { href: "/ops", icon: LayoutDashboard, tone: "from-fuchsia-500 to-purple-600", title: "Platform ops", body: "Volume, success rate, failure reasons, p95 latency, ledger health." },
   { href: "/docs/gateway", icon: CreditCard, tone: "from-cyan-500 to-teal-600", title: "Gateway API docs", body: "Orders, payments, signatures, refunds and webhooks for PayNova Checkout.", login: "Sandbox keys from the merchant console" },
 ];
 
@@ -184,14 +184,14 @@ export default function Home() {
 
         <section aria-labelledby="entries-h" className="py-8">
           <h2 id="entries-h" className="mb-1 text-2xl font-extrabold tracking-tight">Explore the ecosystem</h2>
-          <p className="mb-5 text-sm text-muted-foreground">Each entry point is a separate app in the simulation. Demo logins are shown on the cards.</p>
+          <p className="mb-5 text-sm text-muted-foreground">Each entry point is a separate app in the simulation. Demo account details are in the project README.</p>
           <div aria-label="Demo entry points" role="list" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {entries.map(({ href, icon: Icon, tone, title, body, login }) => (
               <Link role="listitem" key={href} href={href} className="card-3d group relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] hover:border-primary/40">
                 <span className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${tone} text-white shadow-md`}><Icon className="h-5 w-5" aria-hidden /></span>
                 <h3 className="mt-3 flex items-center gap-1 font-bold group-hover:text-primary">{title} <ArrowRight className="h-4 w-4 -translate-x-1 opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100" aria-hidden /></h3>
                 <p className="mt-1 text-sm text-muted-foreground">{body}</p>
-                <p className="mt-3 rounded-lg bg-muted px-2 py-1 font-mono text-[11px] text-muted-foreground">{login}</p>
+                {login && <p className="mt-3 rounded-lg bg-muted px-2 py-1 font-mono text-[11px] text-muted-foreground">{login}</p>}
               </Link>
             ))}
           </div>

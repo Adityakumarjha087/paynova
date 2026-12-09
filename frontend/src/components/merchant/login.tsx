@@ -1,6 +1,6 @@
 "use client";
 
-import { Code2, KeyRound, Smartphone, Webhook } from "lucide-react";
+import { Code2, KeyRound, Webhook } from "lucide-react";
 import { useState } from "react";
 import { Logo } from "@/components/brand";
 import { StepTransition } from "@/components/motion/transitions";
@@ -93,7 +93,7 @@ export function MerchantLogin() {
                       id="merchant-mobile"
                       inputMode="numeric"
                       maxLength={10}
-                      placeholder="6000000002"
+                      placeholder="10-digit mobile"
                       value={mobile}
                       onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
                     />
@@ -101,9 +101,6 @@ export function MerchantLogin() {
                   <Button type="submit" size="lg" className="w-full" disabled={busy}>
                     Send OTP
                   </Button>
-                  <p className="flex items-center gap-1.5 rounded-xl border border-dashed border-border bg-muted/50 p-3 text-xs text-muted-foreground">
-                    <Smartphone className="h-3.5 w-3.5" aria-hidden /> Demo Store merchant: <span className="font-mono font-semibold text-foreground">6000000002</span>
-                  </p>
                 </form>
               ) : (
                 <form
