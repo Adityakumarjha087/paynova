@@ -1,5 +1,7 @@
 # PayNova — UPI-style payments, simulated end to end
 
+**Live demo:** [paynova-upi.vercel.app](https://paynova-upi.vercel.app) · API: [paynova-api.onrender.com/docs](https://paynova-api.onrender.com/docs)
+
 > **Demo — simulated money only.** PayNova is a portfolio project. Its banks are fictional, its
 > IFSC codes are made up, and every rupee moves on an internal ledger. Nothing here touches
 > NPCI, a real bank or a real payment network.
