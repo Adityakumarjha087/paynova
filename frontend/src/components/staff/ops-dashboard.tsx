@@ -186,7 +186,7 @@ export function OpsDashboard() {
               <Skeleton key={i} className="h-24" />
             ))}
           </div>
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Skeleton className="h-80" />
             <Skeleton className="h-80" />
           </div>
@@ -194,7 +194,7 @@ export function OpsDashboard() {
       )}
       {metrics.isError && <ErrorState message="Could not load metrics" onRetry={() => void metrics.refetch()} />}
       {metrics.data && <MetricsPanels m={metrics.data} />}
-      <div className="grid items-start gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <LedgerPanel />
         <MerchantsPanel />
       </div>
@@ -234,7 +234,7 @@ export function MetricsPanels({ m }: { m: Metrics }) {
           tone="sky"
         />
       </section>
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <ChartCard
           title="Transactions per day"
           description="Successful vs failed or reversed"

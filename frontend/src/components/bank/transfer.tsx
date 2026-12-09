@@ -27,7 +27,7 @@ export function TransferView() {
         description="Send money over NEFT or IMPS to any simulated bank."
         icon={<ArrowLeftRight className="h-5 w-5" />}
       />
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <TransferForm />
         <BeneficiaryPanel />
       </div>
