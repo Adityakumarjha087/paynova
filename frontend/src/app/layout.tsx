@@ -14,8 +14,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#0b6e62" },
-    { media: "(prefers-color-scheme: dark)", color: "#071110" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -25,6 +25,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en-IN" suppressHydrationWarning className={jakarta.variable}>
       <body className="min-h-screen font-sans antialiased">
+        <div aria-hidden className="ambient">
+          <span />
+          <span />
+          <span />
+        </div>
         <Providers>{children}</Providers>
       </body>
     </html>

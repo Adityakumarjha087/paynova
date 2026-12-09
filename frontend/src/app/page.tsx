@@ -187,7 +187,7 @@ export default function Home() {
           <p className="mb-5 text-sm text-muted-foreground">Each entry point is a separate app in the simulation. Demo logins are shown on the cards.</p>
           <div aria-label="Demo entry points" role="list" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {entries.map(({ href, icon: Icon, tone, title, body, login }) => (
-              <Link role="listitem" key={href} href={href} className="group relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[var(--shadow-lift)]">
+              <Link role="listitem" key={href} href={href} className="card-3d group relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-soft)] hover:border-primary/40">
                 <span className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${tone} text-white shadow-md`}><Icon className="h-5 w-5" aria-hidden /></span>
                 <h3 className="mt-3 flex items-center gap-1 font-bold group-hover:text-primary">{title} <ArrowRight className="h-4 w-4 -translate-x-1 opacity-0 transition group-hover:translate-x-0 group-hover:opacity-100" aria-hidden /></h3>
                 <p className="mt-1 text-sm text-muted-foreground">{body}</p>

@@ -22,75 +22,79 @@
   --radius-lg: 0.875rem;
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-  --shadow-soft: 0 1px 2px rgb(15 31 28 / 0.04), 0 8px 24px -12px rgb(15 31 28 / 0.12);
-  --shadow-lift: 0 2px 4px rgb(15 31 28 / 0.05), 0 18px 40px -18px rgb(11 110 98 / 0.35);
+  --shadow-soft: 0 1px 2px rgb(var(--shadow-color) / 0.06), 0 4px 10px -4px rgb(var(--shadow-color) / 0.08), 0 14px 32px -16px rgb(var(--shadow-color) / 0.18);
+  --shadow-lift: 0 2px 4px rgb(var(--shadow-color) / 0.06), 0 10px 20px -8px rgb(var(--shadow-color) / 0.12), 0 28px 48px -20px rgb(var(--shadow-color) / 0.32);
   --shadow-glow: 0 10px 30px -10px color-mix(in oklab, var(--primary) 55%, transparent);
 }
 
-/* PayNova: deep teal + emerald with a warm amber spark. Original palette, not modelled on any real app. */
+/* PayNova themes.
+   Light: white + green with mint surfaces, layered soft shadows and glassy cards.
+   Dark: true black surfaces, white text, emerald / cyan / violet accents. */
 :root {
-  --background: #f3f7f6;
-  --foreground: #0d1f1b;
+  --background: #ffffff;
+  --foreground: #052e16;
   --card: #ffffff;
-  --muted: #ecf2f0;
-  --muted-foreground: #52635e;
-  --border: #dbe5e1;
-  --primary: #0b6e62;
+  --muted: #f0fdf4;
+  --muted-foreground: #14532d;
+  --border: #bbf7d0;
+  --primary: #15803d;
   --primary-foreground: #ffffff;
-  --accent: #fff4e0;
-  --accent-foreground: #8a4b00;
-  --destructive: #c62828;
+  --accent: #dcfce7;
+  --accent-foreground: #14532d;
+  --destructive: #dc2626;
   --success: #15803d;
   --warning: #b45309;
-  --brand: #0b6e62;
-  --brand-2: #f2a71b;
-  --brand-3: #10b981;
-  --hero-from: #0a5f55;
-  --hero-via: #0b7a6b;
-  --hero-to: #14a37f;
+  --brand: #16a34a;
+  --brand-2: #059669;
+  --brand-3: #22c55e;
+  --hero-from: #052e16;
+  --hero-via: #14532d;
+  --hero-to: #15803d;
   --glass: rgb(255 255 255 / 0.72);
-  --series-1: #0b6e62;
-  --series-2: #f2a71b;
-  --series-3: #5b5fc7;
-  --series-4: #d9480f;
-  --grid: #e7ecea;
+  --series-1: #16a34a;
+  --series-2: #0891b2;
+  --series-3: #7c3aed;
+  --series-4: #d97706;
+  --grid: #dcfce7;
+  --shadow-color: 22 101 52;
 }
 
 .dark {
-  --background: #071110;
-  --foreground: #e6f0ed;
-  --card: #0e1b19;
-  --muted: #152522;
-  --muted-foreground: #9fb3ad;
-  --border: #213532;
-  --primary: #2bc2ab;
-  --primary-foreground: #03120f;
-  --accent: #2a2010;
-  --accent-foreground: #f7c66b;
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #0a0a0a;
+  --muted: #111111;
+  --muted-foreground: #a3a3a3;
+  --border: #262626;
+  --primary: #10b981;
+  --primary-foreground: #000000;
+  --accent: #111111;
+  --accent-foreground: #22d3ee;
   --destructive: #f87171;
-  --success: #4ade80;
+  --success: #34d399;
   --warning: #fbbf24;
-  --brand: #2bc2ab;
-  --brand-2: #f5b841;
-  --brand-3: #34d399;
-  --hero-from: #063b35;
-  --hero-via: #0a5a50;
-  --hero-to: #0f7c63;
-  --glass: rgb(14 27 25 / 0.72);
-  --series-1: #2bb3a1;
-  --series-2: #f5b841;
-  --series-3: #8b8ff0;
-  --series-4: #ff8a4c;
-  --grid: #243633;
+  --brand: #10b981;
+  --brand-2: #22d3ee;
+  --brand-3: #a78bfa;
+  --hero-from: #022c22;
+  --hero-via: #064e3b;
+  --hero-to: #155e75;
+  --glass: rgb(10 10 10 / 0.75);
+  --series-1: #10b981;
+  --series-2: #22d3ee;
+  --series-3: #a78bfa;
+  --series-4: #f59e0b;
+  --grid: #1f1f1f;
+  --shadow-color: 0 0 0;
 }
 
 /* Simulated bank themes (fictional institutions). */
-[data-bank="aurora"] { --primary: #4f46e5; --brand: #4338ca; --brand-2: #c4b5fd; --brand-3: #818cf8; --accent: #eef0ff; --accent-foreground: #3730a3; --hero-from: #312e81; --hero-via: #4338ca; --hero-to: #7c3aed; --background: #f5f5fc; --border: #e0e1f3; --muted: #eeeffa; }
-[data-bank="meridian"] { --primary: #1d3a5f; --brand: #1d3a5f; --brand-2: #d4af37; --brand-3: #3b6ea5; --accent: #fbf6e6; --accent-foreground: #6b5410; --hero-from: #0f2238; --hero-via: #1d3a5f; --hero-to: #2f5d8a; --background: #f6f6f2; --border: #e4e2d8; --muted: #efeee8; }
+[data-bank="aurora"] { --foreground: #1e1b4b; --muted-foreground: #4a4870; --primary: #4f46e5; --brand: #4338ca; --brand-2: #c4b5fd; --brand-3: #818cf8; --accent: #eef0ff; --accent-foreground: #3730a3; --hero-from: #312e81; --hero-via: #4338ca; --hero-to: #7c3aed; --background: #f5f5fc; --border: #e0e1f3; --muted: #eeeffa; }
+[data-bank="meridian"] { --foreground: #0f2238; --muted-foreground: #4b5563; --primary: #1d3a5f; --brand: #1d3a5f; --brand-2: #d4af37; --brand-3: #3b6ea5; --accent: #fbf6e6; --accent-foreground: #6b5410; --hero-from: #0f2238; --hero-via: #1d3a5f; --hero-to: #2f5d8a; --background: #f6f6f2; --border: #e4e2d8; --muted: #efeee8; }
 [data-bank="kaveri"] { --primary: #17643a; --brand: #17643a; --brand-2: #ea7a2f; --brand-3: #2f9e5b; --accent: #eef8f0; --accent-foreground: #14532d; --hero-from: #0f3d24; --hero-via: #17643a; --hero-to: #3f8f4f; --background: #f4f8f3; --border: #dbe7dc; --muted: #ebf3eb; }
-.dark [data-bank="aurora"] { --primary: #a5b4fc; --primary-foreground: #14123a; --brand: #8b8ff0; --accent: #1d1b3d; --accent-foreground: #c7c9ff; --hero-from: #1e1b4b; --hero-via: #312e81; --hero-to: #5b21b6; --background: #0b0b1a; --card: #13132a; --muted: #1b1b36; --border: #2a2a4a; }
-.dark [data-bank="meridian"] { --primary: #93b7e3; --primary-foreground: #0b1726; --brand: #7fa7d9; --accent: #2a2410; --accent-foreground: #e8cf73; --hero-from: #0a1626; --hero-via: #142c49; --hero-to: #1f4670; --background: #0a0f16; --card: #111925; --muted: #172232; --border: #24344a; }
-.dark [data-bank="kaveri"] { --primary: #5fd08e; --primary-foreground: #04160b; --brand: #4fbf7d; --accent: #10241a; --accent-foreground: #9fe0b5; --hero-from: #0a2716; --hero-via: #124226; --hero-to: #1f6236; --background: #07110b; --card: #0e1c13; --muted: #14261a; --border: #213b29; }
+.dark [data-bank="aurora"] { --foreground: #ffffff; --muted-foreground: #a3a3a3; --primary: #a5b4fc; --primary-foreground: #14123a; --brand: #8b8ff0; --accent: #1d1b3d; --accent-foreground: #c7c9ff; --hero-from: #1e1b4b; --hero-via: #312e81; --hero-to: #5b21b6; --background: #000000; --card: #0a0a0a; --muted: #111111; --border: #262626; }
+.dark [data-bank="meridian"] { --foreground: #ffffff; --muted-foreground: #a3a3a3; --primary: #93b7e3; --primary-foreground: #0b1726; --brand: #7fa7d9; --accent: #2a2410; --accent-foreground: #e8cf73; --hero-from: #0a1626; --hero-via: #142c49; --hero-to: #1f4670; --background: #000000; --card: #0a0a0a; --muted: #111111; --border: #262626; }
+.dark [data-bank="kaveri"] { --primary: #5fd08e; --primary-foreground: #04160b; --brand: #4fbf7d; --accent: #10241a; --accent-foreground: #9fe0b5; --hero-from: #0a2716; --hero-via: #124226; --hero-to: #1f6236; --background: #000000; --card: #0a0a0a; --muted: #111111; --border: #262626; }
 
 html { -webkit-tap-highlight-color: transparent; }
 
@@ -115,6 +119,13 @@ body {
     radial-gradient(50% 40% at 95% 10%, color-mix(in oklab, var(--brand-2) 16%, transparent), transparent 70%),
     var(--background);
 }
+/* In light mode let the animated ambient glow show through page backgrounds. */
+:root:not(.dark) .bg-mesh {
+  background:
+    radial-gradient(60% 50% at 15% 0%, color-mix(in oklab, var(--brand) 12%, transparent), transparent 70%),
+    radial-gradient(50% 40% at 95% 10%, color-mix(in oklab, var(--brand-2) 10%, transparent), transparent 70%),
+    color-mix(in oklab, var(--background) 55%, transparent);
+}
 .bg-dots {
   background-image: radial-gradient(color-mix(in oklab, var(--foreground) 10%, transparent) 1px, transparent 1px);
   background-size: 18px 18px;
@@ -129,6 +140,54 @@ body {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+/* Ambient background: slowly drifting soft green blobs (light theme only). */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ambient span {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  opacity: 0.55;
+  will-change: transform;
+}
+.ambient span:nth-child(1) { width: 42vmax; height: 42vmax; left: -12vmax; top: -14vmax; background: #bbf7d0; animation: blob-a 26s ease-in-out infinite alternate; }
+.ambient span:nth-child(2) { width: 36vmax; height: 36vmax; right: -10vmax; top: 20vh; background: #86efac; opacity: 0.35; animation: blob-b 32s ease-in-out infinite alternate; }
+.ambient span:nth-child(3) { width: 30vmax; height: 30vmax; left: 30vw; bottom: -14vmax; background: #a7f3d0; animation: blob-c 28s ease-in-out infinite alternate; }
+.dark .ambient { display: none; }
+@keyframes blob-a { to { transform: translate3d(14vw, 10vh, 0) scale(1.15); } }
+@keyframes blob-b { to { transform: translate3d(-12vw, 14vh, 0) scale(0.9); } }
+@keyframes blob-c { to { transform: translate3d(-10vw, -12vh, 0) scale(1.1); } }
+
+/* 3D cards: layered shadows, glassy surface in light mode, gentle lift + tilt on hover.
+   In @layer components so Tailwind utilities on a card still win. */
+@layer components {
+  .card-3d {
+    transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease, border-color 0.2s ease, background-color 0.2s ease;
+  }
+  :root:not(.dark) .card-3d {
+    background-color: color-mix(in oklab, var(--card) 80%, transparent);
+    backdrop-filter: saturate(1.4) blur(12px);
+    -webkit-backdrop-filter: saturate(1.4) blur(12px);
+    box-shadow: var(--shadow-soft), inset 0 1px 0 rgb(255 255 255 / 0.9);
+  }
+  /* Only tilt cards without form fields, tables or overlays so typing and sticky/fixed content never move. */
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .card-3d:not(:has(input, select, textarea, table, [role="dialog"], .fixed, .sticky)):hover {
+      transform: perspective(1000px) rotateX(1.5deg) rotateY(-1.5deg) translate3d(0, -4px, 8px);
+      box-shadow: var(--shadow-lift);
+    }
+    :root:not(.dark) .card-3d:not(:has(input, select, textarea, table, [role="dialog"], .fixed, .sticky)):hover {
+      box-shadow: var(--shadow-lift), inset 0 1px 0 rgb(255 255 255 / 0.9);
+      border-color: color-mix(in oklab, var(--brand-3) 55%, var(--border));
+    }
+  }
 }
 
 /* Skeleton shimmer */
@@ -172,6 +231,8 @@ body {
   }
   .animate-draw { stroke-dashoffset: 0; }
   .shimmer::after { display: none; }
+  .ambient span { animation: none !important; }
+  .card-3d:hover { transform: none !important; }
 }
 
 @media print {
