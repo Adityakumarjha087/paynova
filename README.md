@@ -410,7 +410,15 @@ The live demo above runs exactly this setup.
 
 All captured with Playwright from the **live demo** at [paynova-upi.vercel.app](https://paynova-upi.vercel.app) (`WEB_URL=https://paynova-upi.vercel.app node frontend/scripts/screenshots.mjs`).
 
-![Landing page](docs/screenshots/landing.png)
+**Light and dark themes** (toggle in the header; follows the OS setting by default):
+
+| Light | Dark |
+|---|---|
+| ![Landing page, light theme](docs/screenshots/theme-home-light.png) | ![Landing page, dark theme](docs/screenshots/theme-home-dark.png) |
+| ![Bank staff console, light theme](docs/screenshots/theme-staff-light.png) | ![Platform ops dashboard, dark theme](docs/screenshots/theme-ops-dark.png) |
+
+<p align="center"><img src="docs/screenshots/theme-home-mobile.png" alt="Landing page on a 390px phone" width="300"></p>
+
 
 **Paying, step by step:**
 
