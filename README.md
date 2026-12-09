@@ -89,6 +89,8 @@ PayNova models the whole UPI ecosystem as one deployable service:
 
 ## Architecture
 
+A walkthrough of components, data model, request flow and deployment is in [WORKFLOW.md](WORKFLOW.md).
+
 One FastAPI service with clear module boundaries (so it fits a single free instance), one
 Postgres database, and a Next.js frontend.
 
